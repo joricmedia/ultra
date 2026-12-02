@@ -81,7 +81,7 @@ main{flex:1;min-height:0;position:relative}
 .ask.on{display:flex}
 .field{background:var(--panel);border:1px solid #3a3a3a;padding:12px 14px;font-size:17px;letter-spacing:.12em;outline:none;width:100%;text-transform:uppercase}
 .field:focus{border-color:var(--amber)}
-label.lab{font-size:11px;letter-spacing:.2em;color:var(--dim)}
+label.lab,span.lab{font-size:11px;letter-spacing:.2em;color:var(--dim)}
 
 /* compose: the lamp display (letters scramble as you type) and the lampboard */
 #v-new .scroll{display:flex;flex-direction:column;gap:18px;max-width:640px;width:100%;margin:0 auto}
@@ -107,6 +107,7 @@ body.drawer:not(.wide) #drawer{position:fixed;inset:0;z-index:40;border:0;paddin
 .set{margin-bottom:20px;display:flex;flex-direction:column;gap:8px}
 .set .row{display:flex;gap:8px;align-items:center}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
+#sSound{flex-wrap:nowrap;flex:none}
 .seg button{background:#2b2b2b;padding:8px 10px;font-size:12px;letter-spacing:.12em}
 .seg button.on{background:var(--amber);color:#151515}
 .small{font-size:11px;letter-spacing:.12em;color:var(--dim);line-height:1.6;font-weight:600}
