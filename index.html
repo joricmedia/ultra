@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>ULTRA · MOST SECRET</title>
+<meta property="og:title" content="ULTRA · MOST SECRET">
+<meta property="og:description" content="A secret message for you. Tap to DECRYPT.">
+<meta property="og:image" content="https://joricmedia.github.io/ultra/icon.png">
+<meta name="theme-color" content="#151515">
+<link rel="apple-touch-icon" href="touch-icon.png">
+<link rel="icon" href="icon.png">
+<!--
+  ULTRA — secret texting for two, Bletchley Park style. One page, three homes:
+  the phone app (Android WebView), the Mac app (WKWebView) and the DECRYPT page on joricmedia.github.io/ultra.
+  A message is AES-GCM sealed with a key made from the shared SECRET WORD (PBKDF2, 150,000 rounds, its own salt).
+  The sealed message rides after the # in the link, so it never reaches a server.
+-->
+<style>
+:root{--bg:#151515;--panel:#212121;--line:#2e2e2e;--ink:#eeeeee;--dim:#8a8a8a;--amber:#ffb23f;--amberlo:#5a3d12;--red:#d8352a;--paper:#ecebe6;--tape:#262626}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:700 15px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:.04em;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+body{display:grid;grid-template-columns:minmax(0,1fr) 0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.drawer.wide{grid-template-columns:minmax(0,1fr) 400px}
+#app{display:flex;flex-direction:column;min-width:0;height:100%;position:relative}
+
+/* the machine's top: name lamp, stamp, the three rotors of the day, gear */
+header{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.brand{font-size:22px;letter-spacing:.32em;color:var(--amber);text-shadow:0 0 10px rgba(255,178,63,.55),0 0 22px rgba(255,140,30,.25)}
+.stamp{border:2px solid var(--red);color:var(--red);padding:2px 7px;font-size:11px;letter-spacing:.2em;transform:rotate(-4deg);opacity:.9;white-space:nowrap}
+.sp{flex:1}
+.rotors{display:flex;gap:5px}
+.rotors span{width:24px;height:30px;display:grid;place-items:center;background:linear-gradient(#cfcfcf,#f4f4f4 45%,#bdbdbd);color:#151515;font:700 16px "Courier New",Courier,monospace;border:2px solid #3a3a3a;box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}
+.ib{width:38px;height:38px;display:grid;place-items:center;border-radius:0;color:var(--ink);position:relative}
+.ib:hover{background:#2a2a2a}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* instant hover labels */
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;background:#000;color:#fff;font-size:11px;letter-spacing:.1em;padding:4px 7px;white-space:nowrap;z-index:50;pointer-events:none}
+.bar [data-tip]:hover::after{top:auto;bottom:100%;margin:0 0 4px}
+@media (hover:none){[data-tip]:hover::after{display:none}}
+
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column}
+.view.on{display:flex}
+.scroll{flex:1;overflow:auto;padding:18px 16px 24px;-webkit-overflow-scrolling:touch}
+.bar{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 16px 16px;border-top:1px solid var(--line);background:var(--bg)}
+.bar .ib{width:52px;height:52px;background:var(--panel)}
+.bar .ib svg{width:26px;height:26px}
+.bar .ib.go{background:var(--amber);color:#151515}
+.bar .ib.go:hover{background:#ffc365}
+
+/* TYPEX strips: paper tape, typed in Courier */
+.tape{background:var(--paper);color:#1b1b1b;font:700 17px/1.55 "Courier New",Courier,monospace;letter-spacing:.12em;padding:10px 14px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;position:relative}
+.tape::before,.tape::after{content:"";position:absolute;left:0;right:0;height:5px;background:radial-gradient(circle at 4px 2.5px,var(--bg) 1.6px,transparent 2px) 0 0/9px 5px repeat-x}
+.tape::before{top:-2px}.tape::after{bottom:-2px}
+.meta{font-size:11px;letter-spacing:.18em;color:var(--dim);margin:0 2px 6px}
+.list .item{margin-bottom:18px;max-width:560px;cursor:pointer;position:relative}
+.list .item.out{margin-left:auto}
+.list .item.out .meta{text-align:right}
+.list .item .tape{font-size:14px;max-height:5.2em;overflow:hidden}
+.list .item.new .meta{color:var(--amber)}
+.list .item .x{position:absolute;right:-6px;top:-12px;width:30px;height:30px;opacity:0}
+.list .item:hover .x{opacity:1}
+.empty{color:var(--dim);text-align:center;margin-top:18vh;font-size:13px;letter-spacing:.2em;line-height:2}
+
+/* one message: gibberish, then DECRYPT */
+#v-msg .scroll{display:flex;flex-direction:column;align-items:stretch;max-width:640px;width:100%;margin:0 auto}
+#m-tape{font-size:19px;min-height:4em}
+.decrypt{margin:26px auto 0;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--amber);font-size:13px;letter-spacing:.3em}
+.decrypt .lamp{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#ffd98a,#ffb23f 45%,#a8661a 80%);box-shadow:0 0 22px rgba(255,178,63,.5),inset 0 -6px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#2a1a05}
+.decrypt .lamp svg{width:46px;height:46px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.decrypt:hover .lamp{box-shadow:0 0 30px rgba(255,178,63,.7),inset 0 -6px 10px rgba(0,0,0,.35)}
+.decrypt.busy .lamp svg{animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.note{margin-top:16px;text-align:center;color:var(--dim);font-size:12px;letter-spacing:.18em;min-height:1.4em}
+.note.bad{color:#ff6b5e}
+.ask{margin:22px auto 0;display:none;flex-direction:column;gap:10px;width:100%;max-width:360px}
+.ask.on{display:flex}
+.field{background:var(--panel);border:1px solid #3a3a3a;padding:12px 14px;font-size:17px;letter-spacing:.12em;outline:none;width:100%;text-transform:uppercase}
+.field:focus{border-color:var(--amber)}
+label.lab{font-size:11px;letter-spacing:.2em;color:var(--dim)}
+
+/* compose: the lamp display (letters scramble as you type) and the lampboard */
+#v-new .scroll{display:flex;flex-direction:column;gap:18px;max-width:640px;width:100%;margin:0 auto}
+.screen{position:relative;background:#0d0d0d;border:2px solid #333;min-height:150px;box-shadow:inset 0 0 22px rgba(0,0,0,.8)}
+.screen textarea,.screen .glow{font:700 19px/1.55 "Courier New",Courier,monospace;letter-spacing:.12em;padding:14px 16px;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word}
+.screen textarea{position:relative;z-index:2;display:block;width:100%;min-height:150px;resize:none;border:0;outline:none;background:transparent;color:transparent;caret-color:var(--amber);overflow:hidden}
+.screen textarea::placeholder{color:#555}
+.screen .glow{position:absolute;inset:0;color:var(--amber);text-shadow:0 0 8px rgba(255,178,63,.6);pointer-events:none;overflow:hidden}
+.screen.peek textarea{color:#f2f2f2}
+.screen.peek .glow{visibility:hidden}
+.board{display:flex;flex-direction:column;gap:8px;align-items:center;user-select:none;-webkit-user-select:none}
+.board div{display:flex;gap:7px}
+.board i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px "Courier New",Courier,monospace;color:#6c6c6c;background:#1c1c1c;border:2px solid #2c2c2c;transition:color .35s,background .35s,box-shadow .35s}
+.board i.lit{color:#2a1a05;background:#ffbf55;box-shadow:0 0 14px rgba(255,178,63,.75);transition:none}
+.to{display:flex;gap:10px;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+
+/* SETTINGS drawer, beside the window (no slide) */
+#drawer{display:none;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 18px 30px;min-width:0}
+body.drawer #drawer{display:block}
+body.drawer:not(.wide) #drawer{position:fixed;inset:0;z-index:40;border:0;padding-top:calc(18px + env(safe-area-inset-top))}
+#drawer h2{font-size:13px;letter-spacing:.3em;color:var(--amber);margin-bottom:18px;display:flex;align-items:center}
+#drawer h2 .sp{flex:1}
+.set{margin-bottom:20px;display:flex;flex-direction:column;gap:8px}
+.set .row{display:flex;gap:8px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:#2b2b2b;padding:8px 10px;font-size:12px;letter-spacing:.12em}
+.seg button.on{background:var(--amber);color:#151515}
+.small{font-size:11px;letter-spacing:.12em;color:var(--dim);line-height:1.6;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--amber)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000;color:#fff;padding:9px 14px;font-size:12px;letter-spacing:.16em;z-index:60;display:none;max-width:90vw;text-align:center}
+#toast.on{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">ULTRA</div>
+    <div class="stamp">MOST SECRET</div>
+    <div class="sp"></div>
+    <div class="rotors" id="rotors" data-tip="ROTOR SETTING OF THE DAY"><span>U</span><span>L</span><span>T</span></div>
+    <button class="ib" id="gearBtn" data-tip="SETTINGS (,)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <main>
+    <!-- every message, newest first: what came in on the left, what went out on the right -->
+    <section class="view" id="v-list">
+      <div class="scroll list" id="list"></div>
+      <div class="bar">
+        <button class="ib" id="pasteBtn" data-tip="OPEN A PASTED LINK (⌘V)"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="1"/><path d="M9 4V2.8h6V4M9 10h6M9 14h6M9 18h3"/></svg></button>
+        <button class="ib go" id="newBtn" data-tip="NEW MESSAGE (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+      </div>
+    </section>
+
+    <!-- one message: gibberish until DECRYPT -->
+    <section class="view" id="v-msg">
+      <div class="scroll">
+        <div class="meta" id="m-meta"></div>
+        <div class="tape" id="m-tape"></div>
+        <button class="decrypt" id="decBtn"><span class="lamp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/></svg></span>DECRYPT</button>
+        <div class="ask" id="ask">
+          <label class="lab" for="askWord">SECRET WORD</label>
+          <input class="field" id="askWord" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <div class="small">TYPE IT ONCE. THIS PHONE REMEMBERS IT.</div>
+        </div>
+        <div class="note" id="m-note"></div>
+      </div>
+      <div class="bar">
+        <button class="ib" id="msgBack" data-tip="ALL MESSAGES (ESC)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="ib go" id="replyBtn" data-tip="REPLY (R)"><svg viewBox="0 0 24 24"><path d="M10 6 4 12l6 6"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></svg></button>
+      </div>
+    </section>
+
+    <!-- compose -->
+    <section class="view" id="v-new">
+      <div class="scroll">
+        <div class="screen" id="screen"><div class="glow" id="glow"></div><textarea id="txt" rows="5" placeholder="TYPE YOUR MESSAGE" autocapitalize="sentences" spellcheck="true"></textarea></div>
+        <div class="board" id="board"></div>
+        <div class="note" id="n-note"></div>
+      </div>
+      <div class="bar">
+        <button class="ib" id="newBack" data-tip="BACK (ESC)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="ib" id="peekBtn" data-tip="HOLD TO READ IT"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="ib go" id="sendBtn" data-tip="SEND (⌘RETURN)"><svg viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4z"/></svg></button>
+      </div>
+    </section>
+  </main>
+  <div id="toast"></div>
+</div>
+
+<aside id="drawer">
+  <h2>SETTINGS<span class="sp"></span><button class="ib" id="drawerX" data-tip="CLOSE (,)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
+  <div class="set">
+    <label class="lab" for="sWord">SECRET WORD</label>
+    <div class="row"><input class="field" id="sWord" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="ib" id="sWordEye" data-tip="SHOW"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <div class="small">THE SAME WORD ON BOTH SIDES. AGREE IT IN PERSON, NEVER BY TEXT. CAPITALS DON'T MATTER.</div>
+  </div>
+  <div class="set">
+    <label class="lab" for="sName">SIGNED</label>
+    <input class="field" id="sName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="YOUR NAME">
+    <div class="small">SEALED INSIDE EACH MESSAGE, SO ONLY THE OTHER ONE SEES WHO IT'S FROM.</div>
+  </div>
+  <div class="set">
+    <span class="lab">TYPEWRITER</span>
+    <div class="seg" id="sPack"></div>
+  </div>
+  <div class="set">
+    <span class="lab">SOUND</span>
+    <div class="row"><div class="seg" id="sSound"></div><input type="range" id="sVol" min="0" max="1" step="0.05"></div>
+  </div>
+  <div class="set">
+    <span class="lab">KEYS</span>
+    <div class="small">N NEW MESSAGE · R REPLY · ⌘RETURN SEND · ESC BACK · ⌘V OPEN A PASTED LINK · , SETTINGS · SPACE DECRYPT</div>
+  </div>
+  <div class="small" id="ver"></div>
+</aside>
+
+<script src="klik.js"></script>
+<script>
+const VERSION = "1.0";
+const SITE = "https://joricmedia.github.io/ultra/";
+const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
+const $ = (s) => document.querySelector(s);
+const PACKS = [["V-ROYAL-1936", "ROYAL 1936"], ["V-TRIUMPH", "TRIUMPH"], ["V-IBM-SELECTRIC", "SELECTRIC"]];
+
+/* ---------- saved state ---------- */
+const KEY = "ultra.v1";
+let S = { word: "", name: "", pack: "V-ROYAL-1936", sound: true, vol: 0.6, msgs: [] };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- the lock ---------- */
+const te = new TextEncoder(), td = new TextDecoder();
+const norm = (w) => String(w || "").trim().toUpperCase();
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+function b64u(b) { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const r = atob(s); const b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); return b; }
+async function keyFor(word, salt) {
+  const base = await crypto.subtle.importKey("raw", te.encode(norm(word)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function seal(obj, word) {
+  const salt = rnd(16), iv = rnd(12), k = await keyFor(word, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, te.encode(JSON.stringify(obj))));
+  const out = new Uint8Array(1 + 16 + 12 + ct.length); out[0] = 1; out.set(salt, 1); out.set(iv, 17); out.set(ct, 29);
+  return b64u(out);
+}
+async function unseal(code, word) {
+  const b = unb64u(code); if (b[0] !== 1 || b.length < 46) throw new Error("not ULTRA");
+  const k = await keyFor(word, b.slice(1, 17));
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(17, 29) }, k, b.slice(29));
+  return JSON.parse(td.decode(pt));
+}
+/* the code out of anything pasted or shared: a full link, or the text around it */
+function codeIn(s) {
+  s = String(s || ""); const m = s.match(/ultra\/?#([A-Za-z0-9_-]{40,})/) || s.match(/#([A-Za-z0-9_-]{40,})/) || s.match(/^\s*([A-Za-z0-9_-]{60,})\s*$/);
+  return m ? m[1] : null;
+}
+
+/* ---------- gibberish ---------- */
+const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const rl = () => AZ[Math.floor(Math.random() * 26)];
+/* a message's look before DECRYPT: its sealed bytes as Enigma's five-letter groups */
+function groups(code, max) {
+  const b = unb64u(code).slice(29); let s = "";
+  for (let i = 0; i < b.length && s.length < (max || 1e9); i++) { s += AZ[b[i] % 26]; if (i % 5 === 4) s += " "; }
+  return s.trim();
+}
+
+/* ---------- rotor setting of the day ---------- */
+function daySetting(d) {
+  d = d || new Date(); let h = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
+  let s = ""; for (let i = 0; i < 3; i++) { h = (h * 1103515245 + 12345) % 2147483648; s += AZ[h % 26]; } return s;
+}
+const rotorEls = [...document.querySelectorAll("#rotors span")];
+function showRotors(s) { rotorEls.forEach((e, i) => (e.textContent = s[i])); }
+showRotors(daySetting());
+
+/* ---------- sounds: KLIK's typewriters ---------- */
+function snd(key) { if (S.sound && S.vol > 0) KLIK.tap(S.pack, S.vol, key); }
+function bell() { if (S.sound && S.vol > 0) KLIK.tap("BEEP-TYPEWRITER-BELL", S.vol * 0.8); }
+function warm() { KLIK.load(S.pack); KLIK.load("BEEP-TYPEWRITER-BELL"); }
+let muted = false;
+window.ULTRA_mute = (m) => { muted = m; };
+const _snd = snd; snd = (k) => { if (!muted) _snd(k); };
+
+/* ---------- views ---------- */
+let view = "list", openCode = null;
+function show(v) { view = v; document.querySelectorAll(".view").forEach((e) => e.classList.toggle("on", e.id === "v-" + v)); }
+let toastT = 0;
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
+const when = (t) => { const d = new Date(t); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase() + " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+
+function renderList() {
+  const L = $("#list");
+  if (!S.msgs.length) { L.innerHTML = `<div class="empty">NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE</div>`; return; }
+  L.innerHTML = S.msgs.slice().sort((a, b) => b.at - a.at).map((m) =>
+    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT"} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div>
+     <button class="ib x" data-del="${m.c}" data-tip="DELETE"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join("");
+}
+$("#list").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-del]");
+  if (d) { e.stopPropagation(); S.msgs = S.msgs.filter((m) => m.c !== d.dataset.del); save(); renderList(); return; }
+  const it = e.target.closest(".item"); if (it) openMsg(it.dataset.code);
+});
+
+/* a message arrives (link opened, pasted, shared to the app) */
+function take(code, dir) {
+  if (!code) return false;
+  let m = S.msgs.find((x) => x.c === code);
+  if (!m) { m = { c: code, dir: dir || "in", at: Date.now(), seen: false }; S.msgs.push(m); save(); }
+  renderList(); openMsg(code); return true;
+}
+window.ULTRA_take = (s) => { const c = codeIn(s); if (!c) { toast("NO ULTRA MESSAGE IN THAT"); return false; } return take(c); };
+
+/* ---------- one message ---------- */
+function openMsg(code) {
+  openCode = code; const m = S.msgs.find((x) => x.c === code) || { dir: "in", at: Date.now() };
+  $("#m-meta").textContent = (m.dir === "in" ? "RECEIVED" : "SENT") + " · " + when(m.at);
+  $("#m-tape").textContent = groups(code);
+  $("#decBtn").style.display = ""; $("#decBtn").classList.remove("busy");
+  $("#m-note").textContent = ""; $("#m-note").classList.remove("bad");
+  $("#ask").classList.toggle("on", !S.word);
+  $("#replyBtn").style.visibility = "hidden";
+  show("msg");
+}
+let decoding = false;
+async function decrypt() {
+  if (decoding || view !== "msg" || !openCode) return;
+  const askOn = $("#ask").classList.contains("on");
+  const word = askOn ? $("#askWord").value : S.word;
+  if (!norm(word)) { $("#ask").classList.add("on"); $("#askWord").focus(); return; }
+  decoding = true; $("#decBtn").classList.add("busy"); $("#m-note").classList.remove("bad"); $("#m-note").textContent = "";
+  warm();
+  let msg;
+  try { msg = await unseal(openCode, word); }
+  catch (e) {
+    decoding = false; $("#decBtn").classList.remove("busy");
+    $("#m-note").textContent = S.word && !askOn ? "THE SECRET WORD DOESN'T FIT THIS ONE" : "THAT'S NOT THE SECRET WORD";
+    $("#m-note").classList.add("bad"); $("#ask").classList.add("on"); $("#askWord").value = ""; $("#askWord").focus();
+    return;
+  }
+  if (askOn) { S.word = norm(word); save(); $("#sWord").value = S.word; $("#ask").classList.remove("on"); }
+  const m = S.msgs.find((x) => x.c === openCode); if (m && !m.seen) { m.seen = true; save(); }
+  await settle(String(msg.t || ""));
+  decoding = false; $("#decBtn").style.display = "none";
+  const who = msg.f ? "FROM " + String(msg.f).toUpperCase() : "";
+  const sent = msg.d ? when(msg.d) : "";
+  $("#m-meta").textContent = [who, sent].filter(Boolean).join(" · ") || $("#m-meta").textContent;
+  $("#replyBtn").style.visibility = "";
+  bell(); renderList();
+}
+/* the rotors spin and every letter clicks into place, left to right */
+function settle(text) {
+  return new Promise((done) => {
+    const tape = $("#m-tape"), n = text.length, per = Math.min(28, 1900 / Math.max(1, n)), t0 = performance.now(), end = 350 + n * per;
+    const fixed = (c) => c === " " || c === "\n";
+    let lastTick = -1, rot = 0;
+    function frame(t) {
+      const el = t - t0; let s = "";
+      const upto = Math.floor((el - 350) / per);
+      for (let i = 0; i < n; i++) s += i <= upto || fixed(text[i]) ? text[i] : rl();
+      tape.textContent = s;
+      if (upto > lastTick && upto >= 0) { if (Math.floor(upto / 2) !== Math.floor(lastTick / 2)) snd(); lastTick = upto; }
+      if (el - rot > 60) { rot = el; showRotors(rl() + rl() + rl()); }
+      if (el < end) requestAnimationFrame(frame);
+      else { tape.textContent = text; showRotors(daySetting()); done(); }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+$("#decBtn").onclick = decrypt;
+$("#askWord").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); decrypt(); } });
+$("#msgBack").onclick = () => { show("list"); };
+$("#replyBtn").onclick = () => compose();
+
+/* ---------- compose ---------- */
+const txt = $("#txt"), glow = $("#glow");
+let scr = [];   /* the scrambled letter shown for each typed character */
+const keep = (c) => /\s/.test(c);
+function rescramble() {
+  const v = txt.value, old = glowText;
+  let a = 0; while (a < v.length && a < old.length && v[a] === old[a]) a++;
+  let b = 0; while (b < v.length - a && b < old.length - a && v[v.length - 1 - b] === old[old.length - 1 - b]) b++;
+  const mid = []; for (let i = a; i < v.length - b; i++) mid.push(keep(v[i]) ? v[i] : rl());
+  scr = scr.slice(0, a).concat(mid, scr.slice(scr.length - b));
+  glowText = v; glow.textContent = scr.join("") + "​";
+  txt.style.height = "auto"; txt.style.height = Math.max(150, txt.scrollHeight) + "px";
+  return mid;
+}
+let glowText = "";
+txt.addEventListener("input", (e) => {
+  const mid = rescramble();
+  const last = mid.length ? mid[mid.length - 1] : null;
+  if (last && /[A-Z]/.test(last)) lamp(last);
+  snd(e.inputType === "deleteContentBackward" ? "back" : last === " " ? "space" : undefined);
+});
+const BOARD = ["QWERTZUIO", "ASDFGHJK", "PYXCVBNML"];
+$("#board").innerHTML = BOARD.map((r) => `<div>${[...r].map((c) => `<i data-l="${c}">${c}</i>`).join("")}</div>`).join("");
+let litT = 0;
+function lamp(c) {
+  document.querySelectorAll("#board i.lit").forEach((e) => e.classList.remove("lit"));
+  const e = document.querySelector(`#board i[data-l="${c}"]`); if (!e) return;
+  e.classList.add("lit"); clearTimeout(litT); litT = setTimeout(() => e.classList.remove("lit"), 260);
+}
+function compose() {
+  txt.value = ""; scr = []; glowText = ""; rescramble(); $("#n-note").textContent = "";
+  show("new"); setTimeout(() => txt.focus(), 30); warm();
+}
+const peek = (on) => $("#screen").classList.toggle("peek", on);
+["pointerdown"].forEach((ev) => $("#peekBtn").addEventListener(ev, (e) => { e.preventDefault(); peek(true); }));
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("#peekBtn").addEventListener(ev, () => peek(false)));
+$("#newBack").onclick = () => show(openCode && view === "new" && S.msgs.some((m) => m.c === openCode) ? "msg" : "list");
+$("#newBtn").onclick = compose;
+
+let sending = false;
+async function send() {
+  const t = txt.value.trim(); if (!t || sending) return;
+  if (!S.word) { openDrawer(true); $("#sWord").focus(); $("#n-note").textContent = "SET THE SECRET WORD FIRST"; return; }
+  sending = true;
+  try {
+    const code = await seal({ t, f: S.name || "", d: Date.now() }, S.word);
+    S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true }); save(); renderList();
+    const link = SITE + "#" + code;
+    const text = "ULTRA · MOST SECRET\n" + link;
+    bell();
+    if (NATIVE === "android") Android.share(text);
+    else if (NATIVE === "mac") webkit.messageHandlers.ultra.postMessage({ share: text });
+    else if (navigator.share) { try { await navigator.share({ text }); } catch (e) { copyText(text); toast("LINK COPIED · PASTE IT INTO A TEXT"); } }
+    else { copyText(text); toast("LINK COPIED · PASTE IT INTO A TEXT"); }
+    show("list");
+  } finally { sending = false; }
+}
+$("#sendBtn").onclick = send;
+function copyText(t) {
+  if (NATIVE === "android") return Android.copy(t);
+  if (NATIVE === "mac") return webkit.messageHandlers.ultra.postMessage({ copy: t });
+  if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {});
+}
+
+/* ---------- pasting a link ---------- */
+window.ULTRA_pasted = (s) => { if (!window.ULTRA_take(s)) {} };
+async function pasteLink() {
+  if (NATIVE === "android") return window.ULTRA_pasted(Android.paste());
+  if (NATIVE === "mac") return webkit.messageHandlers.ultra.postMessage({ paste: true });
+  try { window.ULTRA_pasted(await navigator.clipboard.readText()); } catch (e) { toast("PASTE THE LINK WITH ⌘V"); }
+}
+$("#pasteBtn").onclick = pasteLink;
+document.addEventListener("paste", (e) => {
+  if (e.target.closest && e.target.closest("input,textarea")) return;
+  const s = e.clipboardData && e.clipboardData.getData("text"); if (s) { e.preventDefault(); window.ULTRA_pasted(s); }
+});
+
+/* ---------- SETTINGS ---------- */
+function openDrawer(on) {
+  on = on == null ? !document.body.classList.contains("drawer") : on;
+  document.body.classList.toggle("drawer", on);
+  if (NATIVE === "mac") webkit.messageHandlers.ultra.postMessage({ drawer: on });
+  if (!on && view === "new") txt.focus();
+}
+function wide() { document.body.classList.toggle("wide", NATIVE === "mac" || innerWidth >= 900); }
+addEventListener("resize", wide); wide();
+$("#gearBtn").onclick = () => openDrawer();
+$("#drawerX").onclick = () => openDrawer(false);
+$("#sWord").value = S.word;
+$("#sWord").addEventListener("input", () => { S.word = norm($("#sWord").value); save(); });
+$("#sWordEye").onclick = () => { const e = $("#sWord"); e.type = e.type === "password" ? "text" : "password"; };
+$("#sName").value = S.name;
+$("#sName").addEventListener("input", () => { S.name = $("#sName").value.toUpperCase().trim(); save(); });
+function renderSeg() {
+  $("#sPack").innerHTML = PACKS.map(([id, n]) => `<button class="${S.pack === id ? "on" : ""}" data-p="${id}">${n}</button>`).join("");
+  $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
+}
+$("#sPack").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; S.pack = b.dataset.p; save(); renderSeg(); KLIK.load(S.pack).then(() => snd()); };
+$("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.sound = b.dataset.s === "1"; save(); renderSeg(); snd(); };
+$("#sVol").value = S.vol;
+$("#sVol").addEventListener("input", () => { S.vol = +$("#sVol").value; save(); });
+$("#sVol").addEventListener("change", () => snd());
+renderSeg();
+$("#ver").textContent = "ULTRA " + VERSION + (NATIVE === "web" ? "" : " · " + NATIVE.toUpperCase());
+
+/* ---------- keys ---------- */
+document.addEventListener("keydown", (e) => {
+  const inBox = e.target.closest && e.target.closest("input,textarea");
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && view === "new") { e.preventDefault(); send(); return; }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (document.body.classList.contains("drawer")) openDrawer(false);
+    else if (view !== "list") { show(view === "new" && openCode && S.msgs.some((m) => m.c === openCode) && $("#decBtn").style.display === "none" ? "msg" : "list"); }
+    return;
+  }
+  if (inBox || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ",") { e.preventDefault(); openDrawer(); }
+  else if ((e.key === "n" || e.key === "N") && view !== "new") { e.preventDefault(); compose(); }
+  else if ((e.key === "r" || e.key === "R") && view === "msg" && $("#replyBtn").style.visibility !== "hidden") { e.preventDefault(); compose(); }
+  else if (e.key === " " && view === "msg" && $("#decBtn").style.display !== "none") { e.preventDefault(); decrypt(); }
+});
+/* the phone's back button */
+window.ULTRA_back = () => {
+  if (document.body.classList.contains("drawer")) { openDrawer(false); return true; }
+  if (view === "new" || view === "msg") { show("list"); return true; }
+  return false;
+};
+
+/* ---------- start ---------- */
+function fromHash() {
+  const c = codeIn(location.hash); if (!c) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  return take(c, S.msgs.some((m) => m.c === c && m.dir === "out") ? "out" : "in");
+}
+addEventListener("hashchange", fromHash);
+renderList();
+if (!fromHash()) show("list");
+if (/[?&]test=/.test(location.search)) window.ULTRA_test = { seal, unseal, codeIn, groups, daySetting, S };
+</script>
+</body>
+</html>
