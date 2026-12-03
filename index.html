@@ -318,7 +318,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.27";
+const VERSION = "1.28";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -763,7 +763,7 @@ function morseInto(ctx, text, at) {
 }
 /* 1.27: the signal goes out in a sound of the period, from the MORSE app (Nick: "authentic morse sounds of the period",
    "not modern sounds"): 1905 to 1943 only; WARTIME SHORTWAVE, Bletchley's own war, to start */
-const MSOUNDS = [["spark", "SPARK GAP", "1905"], ["titanic", "TITANIC WIRELESS", "1912"], ["buzzer", "TRENCH BUZZER", "1917"], ["ship", "SHIP AT SEA", "1920s"], ["war", "WARTIME SHORTWAVE", "1943"]];
+const MSOUNDS = [["spark", "SPARK GAP", "1905"], ["titanic", "TITANIC WIRELESS", "1912"], ["buzzer", "TRENCH BUZZER", "1917"], ["ship", "SHIP AT SEA", "1920s"], ["uboat", "U-BOAT RADIO ROOM", "1941"], ["ystation", "Y-STATION HEADPHONES", "1942"], ["war", "WARTIME SHORTWAVE", "1943"], ["suitcase", "AGENT'S SUITCASE SET", "1943"], ["fieldset", "FIELD WIRELESS SET", "1944"]];
 const morseReady = () => S.morse && S.sound && S.vol > 0 && !muted && typeof SND !== "undefined";
 function morseSet() { SND.set(MSOUNDS.some((m) => m[0] === S.msound) ? S.msound : "war"); SND.setVolume(S.vol * 0.9); SND.setPitch(PITCH[S.pitch] || PITCH.mid); SND.stop(); }
 /* 1.27: on DECRYPT the signal comes in as fast as the letters settle — one beep as each letter clicks into place (Nick) */

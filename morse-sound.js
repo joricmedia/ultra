@@ -18,6 +18,10 @@ const SND = (() => {
     { id: "beacon", year: "1960s", name: "AIRCRAFT BEACON", say: "The high tone a pilot hears from a radio beacon on the ground, faint and fading over the air.", demo: "BEACON BEACON", kind: "tone" },
     { id: "ham", year: "1970s", name: "HAM RADIO RIG", say: "A warm valve-era ham transmitter with a little chirp, heard over a quiet band hiss.", demo: "CQ CQ CQ DX", kind: "tone" },
     { id: "osc", year: "1980s", name: "PRACTICE OSCILLATOR", say: "The little code practice box from the electronics shop: a buzzy beep from a tiny speaker.", demo: "73 GOOD LUCK", kind: "tone" },
+    { id: "uboat", year: "1941", name: "U-BOAT RADIO ROOM", say: "A dark, low tone in a steel hull, the diesels thrumming underneath.", demo: "U", kind: "tone", ultra: true },
+    { id: "ystation", year: "1942", name: "Y-STATION HEADPHONES", say: "The listening stations that fed Bletchley: a thin, narrow tone in headphones over hiss and static crashes.", demo: "Y", kind: "tone", ultra: true },
+    { id: "suitcase", year: "1943", name: "AGENT'S SUITCASE SET", say: "A secret agent's hidden radio: a weak, chirping signal, fading in and out through crackle and hum.", demo: "S", kind: "tone", ultra: true },
+    { id: "fieldset", year: "1944", name: "FIELD WIRELESS SET", say: "A tank or field set: a rough tone with engine buzz and the rumble of the vehicle.", demo: "F", kind: "tone", ultra: true },
     { id: "pure", year: "TODAY", name: "PURE TONE", say: "A clean, smooth tone. The easiest to learn by, and the default.", demo: "LEARN MORSE", kind: "tone" },
   ];
 
@@ -146,6 +150,41 @@ const SND = (() => {
       const sg = ctx.createGain(); sg.gain.value = 0.09; chain(loopSrc(noiseLoop(2.3)), filt("bandpass", 1100, 0.5), sg, bg);
       const cg = ctx.createGain(); cg.gain.value = 0.45; chain(loopSrc(crackleLoop(5, 5, 0.9)), filt("lowpass", 2500), cg, bg);
       const hum = ctx.createOscillator(); hum.frequency.value = 50; const hu = ctx.createGain(); hu.gain.value = 0.012; hum.connect(hu).connect(bg); hum.start();
+    } else if (id === "uboat") {
+      // ULTRA 1.28: low tone, a short dark steel-room echo, diesel thrum under it
+      const room = ctx.createGain(); room.connect(out);
+      const dl = ctx.createDelay(0.1); dl.delayTime.value = 0.027; const fb = ctx.createGain(); fb.gain.value = 0.38; const lp = filt("lowpass", 1500);
+      room.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out);
+      const g = gate(room); const s = loopSrc(harmLoop(500, [1, 0.2, 0.1])); chain(s, filt("bandpass", 560, 0.8), g);
+      v.rateParam = s.playbackRate; v.follows = true; v.attack = 0.005; v.release = 0.008; v.gainScale = 0.8;
+      const bg = bedGain();
+      const d1 = ctx.createOscillator(); d1.frequency.value = 23; d1.type = "sawtooth"; const dg = ctx.createGain(); dg.gain.value = 0.05; chain(d1, filt("lowpass", 140), dg, bg); d1.start();
+      const sg = ctx.createGain(); sg.gain.value = 0.03; chain(loopSrc(noiseLoop(2.3)), filt("lowpass", 700), sg, bg);
+    } else if (id === "ystation") {
+      // ULTRA 1.28: a communications receiver in headphones — a narrow, thin tone, hiss in the headphone band, static crashes
+      const g = gate(); const s = loopSrc(harmLoop(600, [1, 0.05])); chain(s, filt("bandpass", 820, 3.5), filt("highpass", 300), g);
+      v.rateParam = s.playbackRate; v.follows = true; v.attack = 0.004; v.release = 0.006; v.gainScale = 0.9;
+      const bg = bedGain();
+      const hg = ctx.createGain(); hg.gain.value = 0.11; chain(loopSrc(noiseLoop(2.1)), filt("bandpass", 900, 1.4), hg, bg);
+      const cg = ctx.createGain(); cg.gain.value = 0.5; chain(loopSrc(crackleLoop(5, 4, 0.9)), filt("bandpass", 1000, 0.8), cg, bg);
+    } else if (id === "suitcase") {
+      // ULTRA 1.28: weak, chirping, fading signal through crackle and mains hum
+      const qsb = ctx.createGain(); qsb.gain.value = 0.6; qsb.connect(out);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.19; const lg = ctx.createGain(); lg.gain.value = 0.35; lfo.connect(lg).connect(qsb.gain); lfo.start();
+      const g = gate(qsb); const s = loopSrc(harmLoop(600, [1, 0.1, 0.06])); chain(s, filt("bandpass", 700, 0.9), g);
+      v.rateParam = s.playbackRate; v.follows = true; v.chirp = 0.03; v.attack = 0.006; v.release = 0.01; v.gainScale = 0.75;
+      const bg = bedGain();
+      const sg = ctx.createGain(); sg.gain.value = 0.1; chain(loopSrc(noiseLoop(2.3)), filt("bandpass", 1200, 0.6), sg, bg);
+      const cg = ctx.createGain(); cg.gain.value = 0.55; chain(loopSrc(crackleLoop(5, 9, 0.8)), filt("lowpass", 2800), cg, bg);
+      const hum = ctx.createOscillator(); hum.frequency.value = 50; const hu = ctx.createGain(); hu.gain.value = 0.02; hum.connect(hu).connect(bg); hum.start();
+    } else if (id === "fieldset") {
+      // ULTRA 1.28: a rough tone with engine ignition buzz and vehicle rumble
+      const g = gate(); const s = loopSrc(harmLoop(600, [1, 0.3, 0.15, 0.08])); chain(s, filt("bandpass", 750, 0.7), g);
+      v.rateParam = s.playbackRate; v.follows = true; v.attack = 0.004; v.release = 0.006; v.gainScale = 0.7;
+      const bg = bedGain();
+      const bz = ctx.createGain(); bz.gain.value = 0.06; chain(loopSrc(sparkLoop(false, 90, 2400, 0.0003, 0.8)), filt("bandpass", 2000, 0.8), bz, bg);
+      const rb = ctx.createOscillator(); rb.frequency.value = 31; rb.type = "triangle"; const rg = ctx.createGain(); rg.gain.value = 0.07; chain(rb, filt("lowpass", 120), rg, bg); rb.start();
+      const sg = ctx.createGain(); sg.gain.value = 0.05; chain(loopSrc(noiseLoop(2.2)), filt("bandpass", 1000, 0.6), sg, bg);
     } else if (id === "ham") {
       const g = gate(); const s = loopSrc(harmLoop(600, [1, 0.06, 0.02])); chain(s, filt("lowpass", 2400), g);
       v.rateParam = s.playbackRate; v.follows = true; v.chirp = 0.012; v.attack = 0.006; v.release = 0.008;
