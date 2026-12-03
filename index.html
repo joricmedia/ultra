@@ -287,7 +287,8 @@ button.kc{font:inherit;cursor:pointer;padding:0}
   <div class="set">
     <span class="lab">MORSE ON SEND</span>
     <div class="row"><div class="seg" id="sMorse"></div><div class="seg" id="sPitch"></div></div>
-    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT, A PAUSE BETWEEN WORDS.</div>
+    <div class="row"><div class="seg" id="sMstyle"></div></div>
+    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT, A PAUSE BETWEEN WORDS. DOT-DASH: VOWELS LONG, CONSONANTS SHORT.</div>
   </div>
   <div class="set">
     <span class="lab">PAPER</span>
@@ -315,7 +316,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.25";
+const VERSION = "1.26";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -506,7 +507,7 @@ hushKlik();
 /* 1.1: every button gives a typewriter key press as it goes down (the sound choices in SETTINGS give their own) */
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest && e.target.closest("button, .item");
-  if (!b || b.closest("#sPack, #sSound, #sMorse, #sPitch")) return;
+  if (!b || b.closest("#sPack, #sSound, #sMorse, #sPitch, #sMstyle")) return;
   snd(b.id === "sendBtn" || b.id === "decBtn" ? "space" : undefined);
 }, true);
 
@@ -738,19 +739,22 @@ $("#sendBtn").onclick = send;
 const PITCH = { low: 560, mid: 700, high: 860 };
 function morseInto(ctx, text, at) {
   const chars = [...String(text)]; let beeps = 0, gaps = 0, prevGap = true;
-  for (const c of chars) { if (/\s/.test(c)) { if (!prevGap) gaps++; prevGap = true; } else if (/[\p{L}\p{N}]/u.test(c)) { beeps++; prevGap = false; } }
+  const dd = S.mstyle === "dd", vowel = (c) => /[aeiouyàáâäãåæèéêëìíîïòóôöõøùúûüÿ]/i.test(c);   /* 1.26: DOT-DASH — vowels a dash, consonants a dot */
+  let dashes = 0;
+  for (const c of chars) { if (/\s/.test(c)) { if (!prevGap) gaps++; prevGap = true; } else if (/[\p{L}\p{N}]/u.test(c)) { beeps++; if (dd && vowel(c)) dashes++; prevGap = false; } }
   let on = 0.06, off = 0.055, word = 0.23;
-  const total = beeps * (on + off) + gaps * word, k = total > 7 ? 7 / total : 1;
+  const total = beeps * (on + off) + dashes * on * 2 + gaps * word, k = total > 7 ? 7 / total : 1;
   on = Math.max(0.028, on * k); off = Math.max(0.025, off * k); word *= k;
   const f = PITCH[S.pitch] || PITCH.mid, vol = S.vol * 0.32; let t = at; prevGap = true;
   for (const c of chars) {
     if (/\s/.test(c)) { if (!prevGap) t += word; prevGap = true; continue; }
     if (!/[\p{L}\p{N}]/u.test(c)) continue;
     if (t - at > 7) break;   /* a long letter stops beeping at about 7 s */
+    const len = dd && vowel(c) ? on * 3 : on;
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol, t + on - 0.008); g.gain.linearRampToValueAtTime(0, t + on);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + on + 0.01);
-    t += on + off; prevGap = false;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol, t + len - 0.008); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len + 0.01);
+    t += len + off; prevGap = false;
   }
   return t - at;
 }
@@ -770,6 +774,7 @@ async function morseOut(text) {
   morseInto(morseCtx, text, morseCtx.currentTime + 0.03);
 }
 if (S.morse === undefined) { S.morse = true; S.pitch = "mid"; }
+if (!S.mstyle) S.mstyle = "dd";   /* 1.26: DOT-DASH to start, for variety (Nick) */
 
 /* ---------- 1.21: the ULTRA MAILBOX — ULTRA to ULTRA, no other app (Nick: "the whole point is to not have to use other apps")
    SEND leaves the sealed message in a mailbox online (joric-ultra.netlify.app); every ULTRA with the same SECRET WORD picks
@@ -880,6 +885,7 @@ function renderSeg() {
   $("#sPack").innerHTML = PACKS.map(([id, n]) => `<button class="${S.pack === id ? "on" : ""}" data-p="${id}">${n}</button>`).join("");
   $("#sMorse").innerHTML = `<button class="${S.morse ? "on" : ""}" data-m="1">ON</button><button class="${S.morse ? "" : "on"}" data-m="0">OFF</button>`;
   $("#sPitch").innerHTML = ["low", "mid", "high"].map((k) => `<button class="${(S.pitch || "mid") === k ? "on" : ""}" data-pi="${k}">${k.toUpperCase()}</button>`).join("");
+  $("#sMstyle").innerHTML = [["same", "SAME BEEP"], ["dd", "DOT-DASH"]].map(([k, n]) => `<button class="${(S.mstyle || "same") === k ? "on" : ""}" data-ms="${k}">${n}</button>`).join("");
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
 }
@@ -887,6 +893,7 @@ $("#sPack").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) r
 $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.sound = b.dataset.s === "1"; save(); renderSeg(); snd(); hushKlik(); };
 $("#sMorse").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; S.morse = b.dataset.m === "1"; save(); renderSeg(); if (S.morse) morseOut("ULTRA"); };
 $("#sPitch").onclick = (e) => { const b = e.target.closest("[data-pi]"); if (!b) return; S.pitch = b.dataset.pi; save(); renderSeg(); morseOut("ULTRA"); };
+$("#sMstyle").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; S.mstyle = b.dataset.ms; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
 const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
