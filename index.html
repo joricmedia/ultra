@@ -77,7 +77,7 @@ main{flex:1;min-height:0;position:relative}
 .bar .ib.go:hover{background:#ffc365}
 
 /* TYPEX strips: paper tape, typed in Courier */
-.tape{background:var(--paperBg,var(--paper));color:var(--paperInk,#1b1b1b);font:700 17px/1.55 "Courier New",Courier,monospace;letter-spacing:.12em;padding:10px 14px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;position:relative}
+.tape{background:var(--paperBg,var(--paper));color:var(--paperInk,#1b1b1b);font:var(--mW,700) 17px/1.55 var(--mFont,"Courier Prime","Courier New",monospace);letter-spacing:.12em;padding:10px 14px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;position:relative}
 .tape::before,.tape::after{content:"";position:absolute;left:0;right:0;height:5px;background:radial-gradient(circle at 4px 2.5px,var(--bg) 1.6px,transparent 2px) 0 0/9px 5px repeat-x}
 .tape::before{top:-2px}.tape::after{bottom:-2px}
 .meta{font-size:11px;letter-spacing:.18em;color:var(--dim);margin:0 2px 6px}
@@ -344,6 +344,11 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="papers" id="sPaper"></div>
   </div>
   <div class="set">
+    <span class="lab">FONT</span>
+    <div class="seg" id="sFont"></div>
+    <div class="small">THE TYPE ON THE MESSAGE STRIPS. THE BLETCHLEY PARK PAGE HAS ITS OWN, AT ITS TOP.</div>
+  </div>
+  <div class="set">
     <span class="lab">BUTTON CORNERS</span>
     <div class="row"><span class="small">SHARP</span><input type="range" id="sCorner" min="0" max="26" step="1"><span class="small">ROUND</span></div>
   </div>
@@ -370,7 +375,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="morse-sound.js"></script>
 <script src="bletchley.js"></script>
 <script>
-const VERSION = "1.37";
+const VERSION = "1.38";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -1105,6 +1110,14 @@ function histFont() {
   document.querySelectorAll("#hFonts [data-hf]").forEach((b) => b.classList.toggle("on", b.dataset.hf === f[0]));
   document.querySelectorAll("#hFonts [data-hs]").forEach((b) => b.classList.toggle("on", b.dataset.hs === z[0]));
 }
+/* 1.38: the same four fonts for the messages — SETTINGS › FONT (Nick: "include all these fonts as choices") */
+function msgFont() {
+  const f = HFONTS.find((x) => x[0] === S.mfont) || HFONTS[0], r = document.documentElement.style;
+  r.setProperty("--mFont", f[2]); r.setProperty("--mW", f[3]);
+  $("#sFont").innerHTML = HFONTS.map(([k, n, ff, w]) => `<button class="${f[0] === k ? "on" : ""}" data-mf="${k}" style="font-family:${ff.replace(/"/g, "&quot;")};font-weight:${w}">${n}</button>`).join("");
+}
+$("#sFont").onclick = (e) => { const b = e.target.closest("[data-mf]"); if (!b) return; S.mfont = b.dataset.mf; save(); msgFont(); };
+msgFont();
 function histPapers() {
   const box = document.querySelector("#histBody .hIntro"); if (!box || document.getElementById("hPaper")) return;
   box.insertAdjacentHTML("afterend", `<div class="hPaper" id="hPaper">${PAPERS.map(([id, n, bg, ink]) => `<button data-hp="${id}" data-tip="${n}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}">Aa</button>`).join("")}</div>` +
