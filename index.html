@@ -96,6 +96,23 @@ main{flex:1;min-height:0;position:relative}
 .list .row{position:relative}
 .archHead{color:var(--amber);font-size:12px;letter-spacing:.25em;font-weight:700;margin:0 0 16px}
 #archBtn.on{color:var(--amber)}
+/* 1.36: BLETCHLEY PARK page — chapters on paper strips, headings settle like a decrypt */
+.hist{max-width:640px;margin:0 auto}
+.hIntro{color:var(--amber);font-size:12px;letter-spacing:.25em;font-weight:700;line-height:1.7;margin:4px 0 26px;text-align:center}
+.hCh{margin:0 0 34px}
+.hPaper{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:-10px 0 28px}
+.hPaper button{width:38px;height:38px;font:700 13px "Courier New",Courier,monospace;box-shadow:0 2px 0 rgba(0,0,0,.35);border-radius:var(--btnR,0);position:relative}
+.hPaper button.on{outline:2px solid var(--amber);outline-offset:2px}
+.hNum{color:var(--dim);font-size:11px;letter-spacing:.2em;margin-bottom:6px}
+.hHead{font:700 22px/1.3 "Courier New",Courier,monospace;letter-spacing:.14em;color:var(--ink);margin:0 0 10px;min-height:1.3em}
+.hTape{font:400 15px/1.6 "Courier New",Courier,monospace;letter-spacing:.02em;padding:14px 16px}
+.hTape p{margin:0 0 .8em}.hTape p:last-child{margin:0}
+.hPics{display:grid;gap:10px;margin:0 0 12px}.hPics.n2{grid-template-columns:1fr 1fr}.hPics.n3{grid-template-columns:1fr 1fr 1fr}.hPics.n4{grid-template-columns:1fr 1fr}
+.hPics figure{margin:0}.hPics img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;filter:grayscale(1) contrast(1.05);background:#222;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.hPics.n1 img{aspect-ratio:auto;max-height:340px;object-fit:contain;background:none}
+.hPics figcaption{font-size:10px;letter-spacing:.14em;color:var(--dim);margin-top:5px;line-height:1.4}
+.hCred{font-size:10px;letter-spacing:.06em;color:var(--dim);line-height:1.6;margin:0 0 30px}.hCred b{display:block;letter-spacing:.2em;margin-bottom:4px}
+.hEnd{color:var(--dim);text-align:center;letter-spacing:.3em;margin:10px 0 30px}
 .empty{color:var(--dim);text-align:center;margin-top:18vh;font-size:13px;letter-spacing:.2em;line-height:2}
 
 /* one message: gibberish, then DECRYPT */
@@ -225,8 +242,17 @@ button.kc{font:inherit;cursor:pointer;padding:0}
       <div class="scroll list" id="list"></div>
       <div class="bar">
         <button class="ib" id="pasteBtn" data-tip="OPEN A PASTED LINK (⌘V)"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="1"/><path d="M9 4V2.8h6V4M9 10h6M9 14h6M9 18h3"/></svg></button>
+        <button class="ib" id="histBtn" data-tip="BLETCHLEY PARK (B)"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg></button>
         <button class="ib" id="archBtn" data-tip="ARCHIVE (V)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg></button>
         <button class="ib go" id="newBtn" data-tip="NEW MESSAGE (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+      </div>
+    </section>
+
+    <!-- 1.36: BLETCHLEY PARK — Alan Turing and the codebreakers (bletchley.js) -->
+    <section class="view" id="v-hist">
+      <div class="scroll hist" id="histBody"></div>
+      <div class="bar">
+        <button class="ib" id="histBack" data-tip="BACK (ESC)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       </div>
     </section>
 
@@ -335,8 +361,9 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
+<script src="bletchley.js"></script>
 <script>
-const VERSION = "1.35";
+const VERSION = "1.36";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -364,6 +391,10 @@ const PAPERS = [
 function paper() {
   const P = PAPERS.find((x) => x[0] === S.paper) || PAPERS[0], r = document.documentElement.style;
   r.setProperty("--paperBg", P[2]); r.setProperty("--paperInk", P[3]);
+  /* 1.36: the BLETCHLEY PARK page can have a paper of its own (swatches at its top); none chosen = the messages' paper */
+  const H = PAPERS.find((x) => x[0] === S.hpaper), hv = document.getElementById("v-hist");
+  if (hv) { hv.style.setProperty("--paperBg", (H || P)[2]); hv.style.setProperty("--paperInk", (H || P)[3]); }
+  document.querySelectorAll("#hPaper button").forEach((b) => b.classList.toggle("on", b.dataset.hp === (H ? H[0] : P[0])));
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 /* 1.6: the sounds are 3.5x louder at full VOLUME and Nick backs them off from there, so the slider starts at full once */
@@ -1058,6 +1089,15 @@ $("#ver").textContent = "ULTRA " + VERSION + (NATIVE === "web" ? "" : " · " + N
 function setCaps(on) { S.caps = !!on; save(); $("#capsKey").classList.toggle("lit", S.caps); if (KEYSW) post({ keymap: { caps: S.caps } }); }
 $("#capsKey").classList.toggle("lit", !!S.caps);
 $("#archBtn").onclick = toggleArch;
+function histPapers() {
+  const box = document.querySelector("#histBody .hIntro"); if (!box || document.getElementById("hPaper")) return;
+  box.insertAdjacentHTML("afterend", `<div class="hPaper" id="hPaper">${PAPERS.map(([id, n, bg, ink]) => `<button data-hp="${id}" data-tip="${n}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}">Aa</button>`).join("")}</div>`);
+  $("#hPaper").onclick = (e) => { const b = e.target.closest("[data-hp]"); if (!b) return; S.hpaper = b.dataset.hp; save(); paper(); };
+  paper();
+}
+histPapers();
+function openHist() { show("hist"); $("#histBody").scrollTop = 0; if (window.BP_reset) BP_reset(); }
+$("#histBtn").onclick = openHist; $("#histBack").onclick = () => show("list");
 $("#capsKey").onclick = () => { setCaps(!S.caps); if (view === "new") txt.focus(); };
 function stepMsg(dir) {
   const L = S.msgs.filter((m) => !!m.arch === archView).sort((x, y) => y.at - x.at); if (!L.length) return;
@@ -1079,6 +1119,7 @@ const KEYMAP = [
   { id: "older", g: "MESSAGES", keys: ["ArrowDown"], d: "OLDER MESSAGE", w: "OLDER", act: () => stepMsg(1) },
   { id: "arch", g: "MESSAGES", keys: ["e"], d: "ARCHIVE THE MESSAGE · BRING IT BACK", w: "ARCHIVE", act: () => { if (view === "msg" && openCode) archMsg(openCode); } },
   { id: "archv", g: "MESSAGES", keys: ["v"], d: "ARCHIVE ⇄ MESSAGES", w: "ARCHIVE", act: () => toggleArch() },
+  { id: "hist", g: "MESSAGES", keys: ["b"], d: "BLETCHLEY PARK · THE CODEBREAKERS", w: "HISTORY", act: () => (view === "hist" ? show("list") : openHist()) },
   { id: "list", g: "MESSAGES", keys: ["l"], d: "ALL MESSAGES", w: "LIST", act: () => show("list") },
   { id: "caps", g: "WRITING", keys: ["c"], d: "ALL CAPS ON / OFF", w: "CAPS", act: () => setCaps(!S.caps) },
   { id: "capsT", g: "WRITING", fixed: true, keys: ["⌃C"], d: "ALL CAPS WHILE TYPING" },
