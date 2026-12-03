@@ -104,8 +104,15 @@ main{flex:1;min-height:0;position:relative}
 .hPaper button{width:38px;height:38px;font:700 13px "Courier New",Courier,monospace;box-shadow:0 2px 0 rgba(0,0,0,.35);border-radius:var(--btnR,0);position:relative}
 .hPaper button.on{outline:2px solid var(--amber);outline-offset:2px}
 .hNum{color:var(--dim);font-size:11px;letter-spacing:.2em;margin-bottom:6px}
-.hHead{font:700 22px/1.3 "Courier New",Courier,monospace;letter-spacing:.14em;color:var(--ink);margin:0 0 10px;min-height:1.3em}
-.hTape{font:400 15px/1.6 "Courier New",Courier,monospace;letter-spacing:.02em;padding:14px 16px}
+.hHead{font:700 22px/1.3 "Courier Prime","Courier New",monospace;letter-spacing:.14em;color:var(--ink);margin:0 0 10px;min-height:1.3em}
+.hTape{font:var(--hW,700) var(--hSize,17px)/1.6 var(--hFont,"Courier Prime","Courier New",monospace);letter-spacing:.01em;padding:14px 16px;white-space:normal}
+/* 1.37: fonts for the BLETCHLEY PARK page (Nick: "very faint") — Courier Prime from PAD, Anthropic Sans from MORSE */
+@font-face{font-family:"Courier Prime";src:url(fonts/CourierPrime-Regular.ttf);font-weight:400}
+@font-face{font-family:"Courier Prime";src:url(fonts/CourierPrime-Bold.ttf);font-weight:700}
+@font-face{font-family:"Anthropic Sans";src:url(fonts/AnthropicSans.ttf);font-weight:100 900}
+.hFontRow{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:-16px 0 28px}
+.hFontRow button{padding:8px 10px;background:var(--panel);color:var(--ink);font-size:12px;letter-spacing:.08em;border-radius:var(--btnR,0)}
+.hFontRow button.on{background:var(--amber);color:#111}
 .hTape p{margin:0 0 .8em}.hTape p:last-child{margin:0}
 .hPics{display:grid;gap:10px;margin:0 0 12px}.hPics.n2{grid-template-columns:1fr 1fr}.hPics.n3{grid-template-columns:1fr 1fr 1fr}.hPics.n4{grid-template-columns:1fr 1fr}
 .hPics figure{margin:0}.hPics img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;filter:grayscale(1) contrast(1.05);background:#222;box-shadow:0 2px 0 rgba(0,0,0,.35)}
@@ -363,7 +370,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="morse-sound.js"></script>
 <script src="bletchley.js"></script>
 <script>
-const VERSION = "1.36";
+const VERSION = "1.37";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -1089,9 +1096,23 @@ $("#ver").textContent = "ULTRA " + VERSION + (NATIVE === "web" ? "" : " · " + N
 function setCaps(on) { S.caps = !!on; save(); $("#capsKey").classList.toggle("lit", S.caps); if (KEYSW) post({ keymap: { caps: S.caps } }); }
 $("#capsKey").classList.toggle("lit", !!S.caps);
 $("#archBtn").onclick = toggleArch;
+const HFONTS = [["tb", "TYPEWRITER BOLD", '"Courier Prime","Courier New",monospace', 700], ["tr", "TYPEWRITER", '"Courier Prime","Courier New",monospace', 400],
+  ["cs", "CLEAR", '"Anthropic Sans",-apple-system,sans-serif', 400], ["cb", "CLEAR BOLD", '"Anthropic Sans",-apple-system,sans-serif', 600]];
+const HSIZES = [["s", "A", 15], ["m", "A", 17], ["l", "A", 19], ["xl", "A", 22]];
+function histFont() {
+  const f = HFONTS.find((x) => x[0] === S.hfont) || HFONTS[0], z = HSIZES.find((x) => x[0] === S.hsize) || HSIZES[1], v = document.getElementById("v-hist"); if (!v) return;
+  v.style.setProperty("--hFont", f[2]); v.style.setProperty("--hW", f[3]); v.style.setProperty("--hSize", z[2] + "px");
+  document.querySelectorAll("#hFonts [data-hf]").forEach((b) => b.classList.toggle("on", b.dataset.hf === f[0]));
+  document.querySelectorAll("#hFonts [data-hs]").forEach((b) => b.classList.toggle("on", b.dataset.hs === z[0]));
+}
 function histPapers() {
   const box = document.querySelector("#histBody .hIntro"); if (!box || document.getElementById("hPaper")) return;
-  box.insertAdjacentHTML("afterend", `<div class="hPaper" id="hPaper">${PAPERS.map(([id, n, bg, ink]) => `<button data-hp="${id}" data-tip="${n}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}">Aa</button>`).join("")}</div>`);
+  box.insertAdjacentHTML("afterend", `<div class="hPaper" id="hPaper">${PAPERS.map(([id, n, bg, ink]) => `<button data-hp="${id}" data-tip="${n}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}">Aa</button>`).join("")}</div>` +
+    `<div class="hFontRow" id="hFonts">${HFONTS.map(([k, n, ff, w]) => `<button data-hf="${k}" style="font-family:${ff.replace(/"/g, "&quot;")};font-weight:${w}">${n}</button>`).join("")}</div>` +
+    `<div class="hFontRow" id="hSizes" style="margin-top:-20px">${HSIZES.map(([k, n, px]) => `<button data-hs="${k}" data-tip="${px} PT" style="font-size:${px - 3}px;min-width:40px">${n}</button>`).join("")}</div>`);
+  $("#hFonts").onclick = (e) => { const b = e.target.closest("[data-hf]"); if (!b) return; S.hfont = b.dataset.hf; save(); histFont(); };
+  $("#hSizes").onclick = (e) => { const b = e.target.closest("[data-hs]"); if (!b) return; S.hsize = b.dataset.hs; save(); document.querySelectorAll("#hSizes [data-hs]").forEach((x) => x.classList.toggle("on", x === b)); histFont(); };
+  histFont();
   $("#hPaper").onclick = (e) => { const b = e.target.closest("[data-hp]"); if (!b) return; S.hpaper = b.dataset.hp; save(); paper(); };
   paper();
 }
