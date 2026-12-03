@@ -285,11 +285,16 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="seg" id="sPack"></div>
   </div>
   <div class="set">
+    <span class="lab">DECRYPT</span>
+    <div class="seg" id="sDec"></div>
+    <div class="small">LETTER BY LETTER: WATCH EACH LETTER CLICK INTO PLACE. WORD BY WORD: QUICK, THE WORDS DROP IN.</div>
+  </div>
+  <div class="set">
     <span class="lab">MORSE</span>
     <div class="row"><div class="seg" id="sMorse"></div><div class="seg" id="sPitch"></div></div>
     <div class="row"><div class="seg" id="sMstyle"></div></div>
     <div class="seg" id="sMsound"></div>
-    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT ON SEND, AND AS EACH LETTER SETTLES ON DECRYPT. DOT-DASH: VOWELS LONG, CONSONANTS SHORT. SOUNDS OF THE PERIOD, 1905–1943.</div>
+    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT ON SEND, AND AS EACH LETTER SETTLES ON DECRYPT. DOT-DASH: VOWELS LONG, CONSONANTS SHORT. SOUNDS OF THE PERIOD, 1905–1944.</div>
   </div>
   <div class="set">
     <span class="lab">PAPER</span>
@@ -318,7 +323,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.28";
+const VERSION = "1.29";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -627,20 +632,28 @@ async function decrypt() {
   $("#replyBtn").style.visibility = "";
   bell(); renderList();
 }
-/* the rotors spin and every letter clicks into place, left to right */
+/* the rotors spin and every letter clicks into place, left to right.
+   1.29: LETTER BY LETTER (standard, Nick) = slow enough to watch each letter land, a click + beep for each;
+   WORD BY WORD = the quick 1.0 settle, where words seem to drop in whole */
 function settle(text) {
   return new Promise((done) => {
-    const tape = $("#m-tape"), n = text.length, per = Math.min(28, 1900 / Math.max(1, n)), t0 = performance.now(), end = 350 + n * per;
-    morseIn(text, 350, per);
+    const byLetter = S.dec !== "word", lead = 350;
+    const tape = $("#m-tape"), n = text.length, t0 = performance.now();
+    const per = byLetter ? Math.max(35, Math.min(85, 9000 / Math.max(1, n))) : Math.min(28, 1900 / Math.max(1, n)), end = lead + n * per;
+    morseIn(text, lead, per);
     const fixed = (c) => c === " " || c === "\n";
-    let lastTick = -1, spun = 0;
+    let lastTick = -1, spun = 0, rolled = [];
     function frame(t) {
       const el = t - t0; let s = "";
-      const upto = Math.floor((el - 350) / per);
-      for (let i = 0; i < n; i++) s += i <= upto || fixed(text[i]) ? text[i] : rl();
+      const upto = Math.floor((el - lead) / per);
+      const turn = el - spun > 55; if (turn) { spun = el; stepRotors(1, 50); }
+      if (turn || !rolled.length) rolled = [...text].map(() => rl());
+      for (let i = 0; i < n; i++) s += i <= upto || fixed(text[i]) ? text[i] : byLetter ? rolled[i] : rl();
       tape.textContent = s;
-      if (upto > lastTick && upto >= 0) { if (Math.floor(upto / 2) !== Math.floor(lastTick / 2)) snd(); lastTick = upto; }
-      if (el - spun > 55) { spun = el; stepRotors(1, 50); }
+      if (upto > lastTick && upto >= 0) {
+        if (byLetter ? !fixed(text[Math.min(upto, n - 1)]) : Math.floor(upto / 2) !== Math.floor(lastTick / 2)) snd();
+        lastTick = upto;
+      }
       if (el < end) requestAnimationFrame(frame);
       else { tape.textContent = text; done(); }
     }
@@ -907,6 +920,7 @@ function renderSeg() {
   $("#sMorse").innerHTML = `<button class="${S.morse ? "on" : ""}" data-m="1">ON</button><button class="${S.morse ? "" : "on"}" data-m="0">OFF</button>`;
   $("#sPitch").innerHTML = ["low", "mid", "high"].map((k) => `<button class="${(S.pitch || "mid") === k ? "on" : ""}" data-pi="${k}">${k.toUpperCase()}</button>`).join("");
   $("#sMstyle").innerHTML = [["same", "SAME BEEP"], ["dd", "DOT-DASH"]].map(([k, n]) => `<button class="${(S.mstyle || "same") === k ? "on" : ""}" data-ms="${k}">${n}</button>`).join("");
+  $("#sDec").innerHTML = [["letter", "LETTER BY LETTER"], ["word", "WORD BY WORD"]].map(([k, n]) => `<button class="${(S.dec === "word" ? "word" : "letter") === k ? "on" : ""}" data-dec="${k}">${n}</button>`).join("");
   $("#sMsound").innerHTML = MSOUNDS.map(([k, n, y]) => `<button class="${S.msound === k ? "on" : ""}" data-msd="${k}">${y} · ${n}</button>`).join("");
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
@@ -916,6 +930,7 @@ $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) 
 $("#sMorse").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; S.morse = b.dataset.m === "1"; save(); renderSeg(); if (S.morse) morseOut("ULTRA"); };
 $("#sPitch").onclick = (e) => { const b = e.target.closest("[data-pi]"); if (!b) return; S.pitch = b.dataset.pi; save(); renderSeg(); morseOut("ULTRA"); };
 $("#sMstyle").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; S.mstyle = b.dataset.ms; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
+$("#sDec").onclick = (e) => { const b = e.target.closest("[data-dec]"); if (!b) return; S.dec = b.dataset.dec; save(); renderSeg(); };
 $("#sMsound").onclick = (e) => { const b = e.target.closest("[data-msd]"); if (!b) return; S.msound = b.dataset.msd; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");

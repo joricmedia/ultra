@@ -1,5 +1,5 @@
-// ULTRA copy (1.27) of MORSE/PAGE/sound.js — the period Morse sounds; master copy lives in MORSE.
-// MORSE — the 10 sounds, earliest to newest. Everything is made here in the page (no recordings):
+// ULTRA copy (1.28) of MORSE/PAGE/sound.js — the period Morse sounds; master copy lives in MORSE.
+// MORSE — the 14 sounds, earliest to newest. Everything is made here in the page (no recordings):
 // each sound is either CLICKS (a sounder's down-click and up-clack) or a TONE that a gate opens and shuts,
 // and some have a BED (static, clockwork) that wakes while Morse is playing.
 "use strict";
@@ -13,15 +13,15 @@ const SND = (() => {
     { id: "titanic", year: "1912", name: "TITANIC WIRELESS", say: "Titanic's rotary spark gave a high musical whine through crackling headphones.", demo: "CQD SOS DE MGY", kind: "tone" },
     { id: "buzzer", year: "1917", name: "TRENCH BUZZER", say: "Field telegraph buzzers in the trenches of the First World War, rattling and raw.", demo: "SEND MORE SHELLS", kind: "tone" },
     { id: "ship", year: "1920s", name: "SHIP AT SEA", say: "A ship's radio room on the old distress wavelength: a reedy, humming tone over the hiss of the ocean.", demo: "ICE AHEAD ALL SHIPS", kind: "tone" },
+    { id: "uboat", year: "1941", name: "U-BOAT RADIO ROOM", say: "A dark, low tone in a steel hull, the diesels thrumming underneath.", demo: "WOLFPACK GATHER", kind: "tone" },
+    { id: "ystation", year: "1942", name: "Y-STATION HEADPHONES", say: "The listening stations that fed Bletchley: a thin, narrow tone in headphones over hiss and static crashes.", demo: "Y STATION LISTENING", kind: "tone" },
     { id: "war", year: "1943", name: "WARTIME SHORTWAVE", say: "A valve receiver at night: the signal drifts and fades under static crashes.", demo: "V V V VICTORY", kind: "tone" },
+    { id: "suitcase", year: "1943", name: "AGENT'S SUITCASE SET", say: "A secret agent's hidden radio: a weak, chirping signal, fading in and out through crackle and hum.", demo: "AGENT SAFE", kind: "tone" },
+    { id: "fieldset", year: "1944", name: "FIELD WIRELESS SET", say: "A tank or field set: a rough tone with engine buzz and the rumble of the vehicle.", demo: "TANKS ADVANCE", kind: "tone" },
     { id: "navy", year: "1950s", name: "NAVY RADIO ROOM", say: "A crisp tone from a loudspeaker in a steel radio room, with its echo off the bulkheads.", demo: "ALL SHIPS STAND BY", kind: "tone" },
     { id: "beacon", year: "1960s", name: "AIRCRAFT BEACON", say: "The high tone a pilot hears from a radio beacon on the ground, faint and fading over the air.", demo: "BEACON BEACON", kind: "tone" },
     { id: "ham", year: "1970s", name: "HAM RADIO RIG", say: "A warm valve-era ham transmitter with a little chirp, heard over a quiet band hiss.", demo: "CQ CQ CQ DX", kind: "tone" },
     { id: "osc", year: "1980s", name: "PRACTICE OSCILLATOR", say: "The little code practice box from the electronics shop: a buzzy beep from a tiny speaker.", demo: "73 GOOD LUCK", kind: "tone" },
-    { id: "uboat", year: "1941", name: "U-BOAT RADIO ROOM", say: "A dark, low tone in a steel hull, the diesels thrumming underneath.", demo: "U", kind: "tone", ultra: true },
-    { id: "ystation", year: "1942", name: "Y-STATION HEADPHONES", say: "The listening stations that fed Bletchley: a thin, narrow tone in headphones over hiss and static crashes.", demo: "Y", kind: "tone", ultra: true },
-    { id: "suitcase", year: "1943", name: "AGENT'S SUITCASE SET", say: "A secret agent's hidden radio: a weak, chirping signal, fading in and out through crackle and hum.", demo: "S", kind: "tone", ultra: true },
-    { id: "fieldset", year: "1944", name: "FIELD WIRELESS SET", say: "A tank or field set: a rough tone with engine buzz and the rumble of the vehicle.", demo: "F", kind: "tone", ultra: true },
     { id: "pure", year: "TODAY", name: "PURE TONE", say: "A clean, smooth tone. The easiest to learn by, and the default.", demo: "LEARN MORSE", kind: "tone" },
   ];
 
@@ -151,7 +151,7 @@ const SND = (() => {
       const cg = ctx.createGain(); cg.gain.value = 0.45; chain(loopSrc(crackleLoop(5, 5, 0.9)), filt("lowpass", 2500), cg, bg);
       const hum = ctx.createOscillator(); hum.frequency.value = 50; const hu = ctx.createGain(); hu.gain.value = 0.012; hum.connect(hu).connect(bg); hum.start();
     } else if (id === "uboat") {
-      // ULTRA 1.28: low tone, a short dark steel-room echo, diesel thrum under it
+      // 1.1 (from ULTRA): low tone, a short dark steel-room echo, diesel thrum under it
       const room = ctx.createGain(); room.connect(out);
       const dl = ctx.createDelay(0.1); dl.delayTime.value = 0.027; const fb = ctx.createGain(); fb.gain.value = 0.38; const lp = filt("lowpass", 1500);
       room.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out);
@@ -161,14 +161,14 @@ const SND = (() => {
       const d1 = ctx.createOscillator(); d1.frequency.value = 23; d1.type = "sawtooth"; const dg = ctx.createGain(); dg.gain.value = 0.05; chain(d1, filt("lowpass", 140), dg, bg); d1.start();
       const sg = ctx.createGain(); sg.gain.value = 0.03; chain(loopSrc(noiseLoop(2.3)), filt("lowpass", 700), sg, bg);
     } else if (id === "ystation") {
-      // ULTRA 1.28: a communications receiver in headphones — a narrow, thin tone, hiss in the headphone band, static crashes
+      // 1.1 (from ULTRA): a communications receiver in headphones — a narrow, thin tone, hiss in the headphone band, static crashes
       const g = gate(); const s = loopSrc(harmLoop(600, [1, 0.05])); chain(s, filt("bandpass", 820, 3.5), filt("highpass", 300), g);
       v.rateParam = s.playbackRate; v.follows = true; v.attack = 0.004; v.release = 0.006; v.gainScale = 0.9;
       const bg = bedGain();
       const hg = ctx.createGain(); hg.gain.value = 0.11; chain(loopSrc(noiseLoop(2.1)), filt("bandpass", 900, 1.4), hg, bg);
       const cg = ctx.createGain(); cg.gain.value = 0.5; chain(loopSrc(crackleLoop(5, 4, 0.9)), filt("bandpass", 1000, 0.8), cg, bg);
     } else if (id === "suitcase") {
-      // ULTRA 1.28: weak, chirping, fading signal through crackle and mains hum
+      // 1.1 (from ULTRA): weak, chirping, fading signal through crackle and mains hum
       const qsb = ctx.createGain(); qsb.gain.value = 0.6; qsb.connect(out);
       const lfo = ctx.createOscillator(); lfo.frequency.value = 0.19; const lg = ctx.createGain(); lg.gain.value = 0.35; lfo.connect(lg).connect(qsb.gain); lfo.start();
       const g = gate(qsb); const s = loopSrc(harmLoop(600, [1, 0.1, 0.06])); chain(s, filt("bandpass", 700, 0.9), g);
@@ -178,7 +178,7 @@ const SND = (() => {
       const cg = ctx.createGain(); cg.gain.value = 0.55; chain(loopSrc(crackleLoop(5, 9, 0.8)), filt("lowpass", 2800), cg, bg);
       const hum = ctx.createOscillator(); hum.frequency.value = 50; const hu = ctx.createGain(); hu.gain.value = 0.02; hum.connect(hu).connect(bg); hum.start();
     } else if (id === "fieldset") {
-      // ULTRA 1.28: a rough tone with engine ignition buzz and vehicle rumble
+      // 1.1 (from ULTRA): a rough tone with engine ignition buzz and vehicle rumble
       const g = gate(); const s = loopSrc(harmLoop(600, [1, 0.3, 0.15, 0.08])); chain(s, filt("bandpass", 750, 0.7), g);
       v.rateParam = s.playbackRate; v.follows = true; v.attack = 0.004; v.release = 0.006; v.gainScale = 0.7;
       const bg = bedGain();
