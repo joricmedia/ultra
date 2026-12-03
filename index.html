@@ -296,7 +296,8 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <span class="lab">DECRYPT</span>
     <div class="seg" id="sDec"></div>
     <div class="seg" id="sDsnd"></div>
-    <div class="small">LETTER BY LETTER: EACH TYPEWRITER CLICK TYPES OUT ONE LETTER. WORD BY WORD: QUICK, THE WORDS DROP IN. MORSE ONLY: NO TYPEWRITER, JUST THE MORSE AS THE LETTERS LAND.</div>
+    <div class="row"><div class="seg" id="sDbell"></div></div>
+    <div class="small">LETTER BY LETTER: EACH TYPEWRITER CLICK TYPES OUT ONE LETTER. WORD BY WORD: QUICK, THE WORDS DROP IN. MORSE ONLY: NO TYPEWRITER, JUST THE MORSE AS THE LETTERS LAND. BELL: THE PING WHEN THE MESSAGE IS DONE.</div>
   </div>
   <div class="set">
     <span class="lab">MORSE</span>
@@ -332,7 +333,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.30";
+const VERSION = "1.31";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -647,7 +648,8 @@ async function decrypt() {
   const sent = msg.d ? when(msg.d) : "";
   $("#m-meta").textContent = [who, sent].filter(Boolean).join(" · ") || $("#m-meta").textContent;
   $("#replyBtn").style.visibility = ""; $("#replayBar").style.visibility = "";
-  bell(); renderList();
+  if (S.dbell !== false) bell();   /* 1.31: SETTINGS › DECRYPT › BELL can silence it (Nick) */
+  renderList();
 }
 /* the rotors spin and every letter clicks into place, left to right.
    1.29: LETTER BY LETTER (standard, Nick) = at typing pace: each typewriter click types out one letter (space bar on spaces);
@@ -943,6 +945,7 @@ function renderSeg() {
   $("#sMstyle").innerHTML = [["same", "SAME BEEP"], ["dd", "DOT-DASH"]].map(([k, n]) => `<button class="${(S.mstyle || "same") === k ? "on" : ""}" data-ms="${k}">${n}</button>`).join("");
   $("#sDec").innerHTML = [["letter", "LETTER BY LETTER"], ["word", "WORD BY WORD"]].map(([k, n]) => `<button class="${(S.dec === "word" ? "word" : "letter") === k ? "on" : ""}" data-dec="${k}">${n}</button>`).join("");
   $("#sDsnd").innerHTML = [["both", "TYPEWRITER + MORSE"], ["morse", "MORSE ONLY"]].map(([k, n]) => `<button class="${(S.dsnd === "morse" ? "morse" : "both") === k ? "on" : ""}" data-dsnd="${k}">${n}</button>`).join("");
+  $("#sDbell").innerHTML = `<button class="${S.dbell !== false ? "on" : ""}" data-db="1">BELL AT THE END</button><button class="${S.dbell === false ? "on" : ""}" data-db="0">NO BELL</button>`;
   $("#sMsound").innerHTML = MSOUNDS.map(([k, n, y]) => `<button class="${S.msound === k ? "on" : ""}" data-msd="${k}">${y} · ${n}</button>`).join("");
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
@@ -954,6 +957,7 @@ $("#sPitch").onclick = (e) => { const b = e.target.closest("[data-pi]"); if (!b)
 $("#sMstyle").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; S.mstyle = b.dataset.ms; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
 $("#sDec").onclick = (e) => { const b = e.target.closest("[data-dec]"); if (!b) return; S.dec = b.dataset.dec; save(); renderSeg(); };
 $("#sDsnd").onclick = (e) => { const b = e.target.closest("[data-dsnd]"); if (!b) return; S.dsnd = b.dataset.dsnd; save(); renderSeg(); };
+$("#sDbell").onclick = (e) => { const b = e.target.closest("[data-db]"); if (!b) return; S.dbell = b.dataset.db === "1"; save(); renderSeg(); if (S.dbell) bell(); };
 $("#sMsound").onclick = (e) => { const b = e.target.closest("[data-msd]"); if (!b) return; S.msound = b.dataset.msd; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
