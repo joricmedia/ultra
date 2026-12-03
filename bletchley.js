@@ -118,7 +118,10 @@ const BP_CREDITS = [
   /* each heading settles letter by letter the first time it comes into view (silent, a gentle scramble, no flashing) */
   const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   function settle(el) {
-    const t = el.dataset.h, n = t.length, per = 45, t0 = performance.now(); let last = -1, rolled = [];
+    const t = el.dataset.h, n = t.length, per = 80, t0 = performance.now();   /* 1.42: 80 ms a letter so each Morse beep is heard */ let last = -1, rolled = [];
+    /* 1.42: the heading comes in over the wireless — one Morse beep for each letter as it lands (Nick), in the MORSE sound chosen
+       in SETTINGS; silent when SOUND or MORSE is off, and only while the page is on screen */
+    try { if (typeof morseIn === "function" && typeof view !== "undefined" && view === "hist") morseIn(t, 0, per); } catch (e) {}
     (function frame(now) {
       const k = Math.floor((now - t0) / per);
       if (k !== last) { last = k; rolled = [...t].map(() => AZ[Math.floor(Math.random() * 26)]); }
