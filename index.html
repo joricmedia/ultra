@@ -86,17 +86,16 @@ main{flex:1;min-height:0;position:relative}
 .list .item.out .meta{text-align:right}
 .list .item .tape{font-size:14px;max-height:5.2em;overflow:hidden}
 .list .item.new .meta{color:var(--amber)}
-/* 1.14: the trash always shows (it was hover-only, so on the phone it was invisible) */
-.list .item{display:flex;align-items:center;gap:10px}
-.list .item .msg{flex:1;min-width:0}
-/* 1.22: the trash sits beside its message in its own space, never over the letters, and is a proper size (Nick) */
-.list .item .x{flex:none;width:48px;height:48px;opacity:.55;color:var(--ink);background:var(--panel);border-radius:var(--btnR,0)}
-.list .item .x svg{width:26px;height:26px}
-.list .item .x:hover{opacity:1;background:#2c2c2c}
-@media (hover:none){.list .item .x{opacity:1;width:52px;height:52px}}
-/* swipe a message left to delete it, as in the other phone apps; red shows behind it as it goes */
+/* 1.33: no trash beside each message any more (Nick: "taking up room") — swipe left = DELETE, right = ARCHIVE.
+   As it slides, the word for what will happen shows in the space it leaves: red DELETE on the right, amber ARCHIVE on the left */
 .list .item.swiping{transition:none}
 .list .item.gone{transition:transform .22s ease-in,opacity .22s ease-in;transform:translateX(-110%)!important;opacity:0}
+.list .item.gone.right{transform:translateX(110%)!important}
+.swipeHint{position:absolute;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;letter-spacing:.2em;pointer-events:none;opacity:0;white-space:nowrap}
+.swipeHint.del{right:0;color:#e5484d}.swipeHint.arc{left:0;color:var(--amber)}
+.list .row{position:relative}
+.archHead{color:var(--amber);font-size:12px;letter-spacing:.25em;font-weight:700;margin:0 0 16px}
+#archBtn.on{color:var(--amber)}
 .empty{color:var(--dim);text-align:center;margin-top:18vh;font-size:13px;letter-spacing:.2em;line-height:2}
 
 /* one message: gibberish, then DECRYPT */
@@ -226,6 +225,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
       <div class="scroll list" id="list"></div>
       <div class="bar">
         <button class="ib" id="pasteBtn" data-tip="OPEN A PASTED LINK (⌘V)"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="1"/><path d="M9 4V2.8h6V4M9 10h6M9 14h6M9 18h3"/></svg></button>
+        <button class="ib" id="archBtn" data-tip="ARCHIVE (V)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg></button>
         <button class="ib go" id="newBtn" data-tip="NEW MESSAGE (N)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
       </div>
     </section>
@@ -335,7 +335,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.32";
+const VERSION = "1.33";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -561,34 +561,59 @@ let toastT = 0;
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
 const when = (t) => { const d = new Date(t); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase() + " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
 
+let archView = false;   /* 1.33: showing the ARCHIVE instead of the messages */
 function renderList() {
-  const L = $("#list");
-  if (!S.msgs.length) { L.innerHTML = `<div class="empty">NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE</div>`; return; }
-  L.innerHTML = S.msgs.slice().sort((a, b) => b.at - a.at).map((m) =>
-    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="msg"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT" + (m.to ? " TO " + esc(m.to.toUpperCase()) : "")} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div></div>
-     <button class="ib x" data-del="${m.c}" data-tip="DELETE"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join("");
+  const L = $("#list"), list = S.msgs.filter((m) => !!m.arch === archView);
+  $("#archBtn").classList.toggle("on", archView);
+  $("#archBtn").dataset.tip = archView ? "BACK TO MESSAGES (V)" : "ARCHIVE (V)";
+  const head = archView ? `<div class="archHead">ARCHIVE · SWIPE RIGHT TO BRING ONE BACK</div>` : "";
+  if (!list.length) { L.innerHTML = head + `<div class="empty">${archView ? "NOTHING ARCHIVED<br>SWIPE A MESSAGE RIGHT TO KEEP IT HERE" : S.msgs.length ? "NO MESSAGES<br>THE REST ARE IN THE ARCHIVE" : "NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE"}</div>`; return; }
+  L.innerHTML = head + list.sort((a, b) => b.at - a.at).map((m) =>
+    `<div class="row"><span class="swipeHint arc">${archView ? "BRING BACK" : "ARCHIVE"}</span><span class="swipeHint del">DELETE</span><div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="msg"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT" + (m.to ? " TO " + esc(m.to.toUpperCase()) : "")} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div></div></div></div>`).join("");
 }
-/* 1.14: swipe left (touch) to delete — past a third of the way it goes, otherwise it springs back */
+function archMsg(code, on) {
+  const m = S.msgs.find((x) => x.c === code); if (!m) return;
+  m.arch = on == null ? !m.arch : on; save(); renderList(); snd("space");
+  if (openCode === code && view === "msg") { openCode = null; show("list"); }
+  toast(m.arch ? "ARCHIVED" : "BACK IN MESSAGES");
+}
+function toggleArch() { archView = !archView; if (view !== "list") show("list"); renderList(); $("#list").scrollTop = 0; }
+/* 1.14 → 1.33: swipe a message left to DELETE, right to ARCHIVE (or bring it back from the ARCHIVE) — finger, mouse
+   drag, or two fingers sideways on the Mac's trackpad; past a third of the way it goes, otherwise it springs back */
 let sw = null, swiped = false;
+const swHints = (it, dx) => { const row = it.parentElement; const k = Math.min(1, Math.abs(dx) / (it.offsetWidth / 3));
+  row.querySelector(".del").style.opacity = dx < 0 ? k : 0; row.querySelector(".arc").style.opacity = dx > 0 ? k : 0; };
+function swMove(it, dx) { it.style.transform = `translateX(${dx}px)`; it.style.opacity = String(1 - Math.abs(dx) / it.offsetWidth * 0.8); swHints(it, dx); }
+function swFinish(it, dx) {
+  it.classList.remove("swiping");
+  if (Math.abs(dx) > it.offsetWidth / 3) {
+    it.classList.add("gone"); if (dx > 0) it.classList.add("right");
+    const c = it.dataset.code; setTimeout(() => (dx < 0 ? delMsg(c) : archMsg(c, !archView)), 200);
+  } else { it.style.transition = "transform .18s,opacity .18s"; it.style.transform = ""; it.style.opacity = ""; swHints(it, 0); setTimeout(() => (it.style.transition = ""), 200); }
+}
 $("#list").addEventListener("pointerdown", (e) => {
-  if (e.pointerType !== "touch") return; const it = e.target.closest(".item"); if (!it || e.target.closest("[data-del]")) return;
-  sw = { it, x: e.clientX, y: e.clientY, dx: 0, on: false }; swiped = false;
+  if (e.button > 0) return; const it = e.target.closest(".item"); if (!it) return;
+  sw = { it, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId }; swiped = false;
 });
 $("#list").addEventListener("pointermove", (e) => {
   if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (!sw.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx < -12) { sw.on = true; sw.it.classList.add("swiping"); } else return; }
-  sw.dx = Math.min(0, dx); sw.it.style.transform = `translateX(${sw.dx}px)`; sw.it.style.opacity = String(1 + sw.dx / sw.it.offsetWidth);
+  if (!sw.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (Math.abs(dx) > 12) { sw.on = true; sw.it.classList.add("swiping"); try { $("#list").setPointerCapture(sw.id); } catch (x) {} } else return; }
+  sw.dx = dx; swMove(sw.it, dx);
 });
-const swEnd = () => {
-  if (!sw) return; const { it, dx, on } = sw; sw = null; if (!on) return; swiped = true; it.classList.remove("swiping");
-  if (-dx > it.offsetWidth / 3) { it.classList.add("gone"); setTimeout(() => delMsg(it.dataset.code), 200); }
-  else { it.style.transition = "transform .18s,opacity .18s"; it.style.transform = ""; it.style.opacity = ""; setTimeout(() => (it.style.transition = ""), 200); }
-};
+const swEnd = () => { if (!sw) return; const { it, dx, on } = sw; sw = null; if (!on) return; swiped = true; swFinish(it, dx); };
 $("#list").addEventListener("pointerup", swEnd); $("#list").addEventListener("pointercancel", swEnd);
+/* the Mac trackpad: two fingers sideways move the message under the pointer; it settles 160 ms after the fingers stop */
+let tw = null;
+$("#list").addEventListener("wheel", (e) => {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) && !tw) return;
+  const it = tw ? tw.it : e.target.closest(".item"); if (!it) return;
+  e.preventDefault();
+  if (!tw) { tw = { it, dx: 0, t: 0 }; it.classList.add("swiping"); }
+  tw.dx -= e.deltaX; swMove(it, tw.dx);
+  clearTimeout(tw.t); tw.t = setTimeout(() => { const { it: i2, dx } = tw; tw = null; swFinish(i2, dx); }, 160);
+}, { passive: false });
 $("#list").addEventListener("click", (e) => {
   if (swiped) { swiped = false; e.stopPropagation(); return; }
-  const d = e.target.closest("[data-del]");
-  if (d) { e.stopPropagation(); delMsg(d.dataset.del); return; }
   const it = e.target.closest(".item"); if (it) openMsg(it.dataset.code);
 });
 
@@ -1009,9 +1034,10 @@ $("#ver").textContent = "ULTRA " + VERSION + (NATIVE === "web" ? "" : " · " + N
 /* 1.20: ALL CAPS on/off — the lamp in the header lights and stays lit */
 function setCaps(on) { S.caps = !!on; save(); $("#capsKey").classList.toggle("lit", S.caps); if (KEYSW) post({ keymap: { caps: S.caps } }); }
 $("#capsKey").classList.toggle("lit", !!S.caps);
+$("#archBtn").onclick = toggleArch;
 $("#capsKey").onclick = () => { setCaps(!S.caps); if (view === "new") txt.focus(); };
 function stepMsg(dir) {
-  const L = S.msgs.slice().sort((x, y) => y.at - x.at); if (!L.length) return;
+  const L = S.msgs.filter((m) => !!m.arch === archView).sort((x, y) => y.at - x.at); if (!L.length) return;
   const i = L.findIndex((m) => m.c === openCode);
   const n = view === "msg" && i >= 0 ? Math.max(0, Math.min(L.length - 1, i + dir)) : 0;
   openMsg(L[n].c);
@@ -1028,6 +1054,8 @@ const KEYMAP = [
   { id: "del", g: "MESSAGES", keys: ["Backspace"], d: "DELETE THE MESSAGE", w: "DELETE", act: () => { if (view === "msg" && openCode) delMsg(openCode); } },
   { id: "newer", g: "MESSAGES", keys: ["ArrowUp"], d: "NEWER MESSAGE", w: "NEWER", act: () => stepMsg(-1) },
   { id: "older", g: "MESSAGES", keys: ["ArrowDown"], d: "OLDER MESSAGE", w: "OLDER", act: () => stepMsg(1) },
+  { id: "arch", g: "MESSAGES", keys: ["e"], d: "ARCHIVE THE MESSAGE · BRING IT BACK", w: "ARCHIVE", act: () => { if (view === "msg" && openCode) archMsg(openCode); } },
+  { id: "archv", g: "MESSAGES", keys: ["v"], d: "ARCHIVE ⇄ MESSAGES", w: "ARCHIVE", act: () => toggleArch() },
   { id: "list", g: "MESSAGES", keys: ["l"], d: "ALL MESSAGES", w: "LIST", act: () => show("list") },
   { id: "caps", g: "WRITING", keys: ["c"], d: "ALL CAPS ON / OFF", w: "CAPS", act: () => setCaps(!S.caps) },
   { id: "capsT", g: "WRITING", fixed: true, keys: ["⌃C"], d: "ALL CAPS WHILE TYPING" },
