@@ -77,7 +77,7 @@ main{flex:1;min-height:0;position:relative}
 .bar .ib.go:hover{background:#ffc365}
 
 /* TYPEX strips: paper tape, typed in Courier */
-.tape{background:var(--paper);color:#1b1b1b;font:700 17px/1.55 "Courier New",Courier,monospace;letter-spacing:.12em;padding:10px 14px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;position:relative}
+.tape{background:var(--paperBg,var(--paper));color:var(--paperInk,#1b1b1b);font:700 17px/1.55 "Courier New",Courier,monospace;letter-spacing:.12em;padding:10px 14px;box-shadow:0 2px 0 rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;position:relative}
 .tape::before,.tape::after{content:"";position:absolute;left:0;right:0;height:5px;background:radial-gradient(circle at 4px 2.5px,var(--bg) 1.6px,transparent 2px) 0 0/9px 5px repeat-x}
 .tape::before{top:-2px}.tape::after{bottom:-2px}
 .meta{font-size:11px;letter-spacing:.18em;color:var(--dim);margin:0 2px 6px}
@@ -197,6 +197,10 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 .kbtn:hover{background:#3a3a3a}
 .knote{font-size:12px;letter-spacing:.1em;line-height:1.7;color:var(--dim);max-width:560px}
 .kfoot{border-top:1px solid var(--line);margin-top:30px;padding-top:22px;display:flex;gap:24px;align-items:flex-start}
+.papers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.papers button{height:54px;padding:6px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font:700 10px/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:.1em;text-align:left;border:2px solid transparent;border-radius:var(--btnR,0)}
+.papers button b{font:700 15px "Courier New",Courier,monospace;letter-spacing:.12em}
+.papers button.on{border-color:var(--amber);box-shadow:0 0 0 2px rgba(255,178,63,.35)}
 </style>
 </head>
 <body>
@@ -281,6 +285,10 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="seg" id="sPack"></div>
   </div>
   <div class="set">
+    <span class="lab">PAPER</span>
+    <div class="papers" id="sPaper"></div>
+  </div>
+  <div class="set">
     <span class="lab">BUTTON CORNERS</span>
     <div class="row"><span class="small">SHARP</span><input type="range" id="sCorner" min="0" max="26" step="1"><span class="small">ROUND</span></div>
   </div>
@@ -302,7 +310,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.22";
+const VERSION = "1.24";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -314,6 +322,23 @@ const PACKS = [["V-ROYAL-1936", "ROYAL 1936"], ["V-TRIUMPH", "TRIUMPH"], ["V-IBM
 const KEY = "ultra.v1";
 let S = { word: "", name: "", pack: "V-ROYAL-1936", sound: true, vol: 1, ring: "12", msgs: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+/* 1.24: PAPER — the strip the message is typed on (SETTINGS › PAPER) */
+const GRAIN = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E\")";
+const PAPERS = [
+  ["white", "TYPEX WHITE", `${GRAIN},#ecebe6`, "#1b1b1b"],
+  ["buff", "TELEGRAM BUFF", `${GRAIN},linear-gradient(#f1e3b3,#ead9a2)`, "#2a2112"],
+  ["manila", "MANILA", `${GRAIN},linear-gradient(#e6d09a,#dcc48a)`, "#2b2414"],
+  ["old", "OLD PAPER", `${GRAIN},radial-gradient(circle at 12% 30%,rgba(140,90,30,.18) 0 6px,transparent 14px),radial-gradient(circle at 78% 70%,rgba(140,90,30,.14) 0 4px,transparent 11px),radial-gradient(circle at 55% 15%,rgba(140,90,30,.10) 0 3px,transparent 8px),linear-gradient(100deg,#e9dcbd,#e2d1aa 60%,#d8c391)`, "#3a2a18"],
+  ["onion", "ONIONSKIN", `${GRAIN},linear-gradient(#e9eff2,#dfe7eb)`, "#1d2a3a"],
+  ["pink", "PINK FLIMSY", `${GRAIN},linear-gradient(#f3d9d6,#ecccc8)`, "#3a1d1d"],
+  ["green", "SIGNAL GREEN", `${GRAIN},linear-gradient(#dbe9d0,#cfe0c2)`, "#1d2e1a"],
+  ["carbon", "CARBON BLACK", `${GRAIN},linear-gradient(#232323,#1b1b1b)`, "#ffb23f"],
+  ["blue", "BLUEPRINT", `${GRAIN},repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 22px),linear-gradient(#1f4f8f,#1a4479)`, "#eaf2ff"]
+];
+function paper() {
+  const P = PAPERS.find((x) => x[0] === S.paper) || PAPERS[0], r = document.documentElement.style;
+  r.setProperty("--paperBg", P[2]); r.setProperty("--paperInk", P[3]);
+}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 /* 1.6: the sounds are 3.5x louder at full VOLUME and Nick backs them off from there, so the slider starts at full once */
 if (!S.loud) { S.vol = 1; S.loud = 1; save(); }
@@ -728,7 +753,7 @@ async function postMail(code) {
 }
 let checking = false;
 async function checkMail() {
-  if (checking || KEYSW || document.hidden) return; checking = true;
+  if (checking || KEYSW) return; checking = true;   /* 1.23: checks even with the window behind others (the Mac counted that as hidden) */
   try {
     const ch = await channel(); if (!ch) return;
     if (S.mailCh !== ch) { S.mailCh = ch; S.since = 0; }   /* a new word: a new mailbox, read from its start */
@@ -740,8 +765,9 @@ async function checkMail() {
       S.msgs.push({ c: m.code, dir: "in", at: m.at, seen: false }); fresh++;
     }
     save();
+    if (NATIVE === "mac") macLog("mail " + (msgs || []).length + " in box, " + fresh + " new");
     if (fresh) { renderList(); bell(); toast(fresh === 1 ? "NEW MESSAGE" : fresh + " NEW MESSAGES"); }
-  } catch (e) {} finally { checking = false; }
+  } catch (e) { if (NATIVE === "mac") macLog("mail ERROR " + e); } finally { checking = false; }
 }
 setInterval(checkMail, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkMail(); });
@@ -815,6 +841,10 @@ function renderSeg() {
 $("#sPack").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; S.pack = b.dataset.p; save(); renderSeg(); KLIK.load(S.pack).then(() => snd()); syncNative(); };
 $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.sound = b.dataset.s === "1"; save(); renderSeg(); snd(); hushKlik(); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
+$("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
+const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
+$("#sPaper").onclick = (e) => { const b = e.target.closest("[data-paper]"); if (!b) return; S.paper = b.dataset.paper; save(); paper(); markPaper(); };
+paper(); markPaper();
 /* 1.21: BUTTON CORNERS — the bottom buttons from square to round, as Nick likes them */
 const corners = () => document.documentElement.style.setProperty("--btnR", (S.corner || 0) + "px");
 $("#sCorner").value = S.corner || 0; corners();
