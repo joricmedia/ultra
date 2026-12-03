@@ -181,7 +181,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
       </div>
       <div class="bar">
         <button class="ib" id="msgBack" data-tip="ALL MESSAGES (ESC)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <button class="ib" id="againBtn" data-tip="SEND AGAIN"><svg viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4z"/></svg></button>
+        <button class="ib" id="againBtn" data-tip="SEND ANOTHER WAY"><svg viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3 14 21l-4-7-7-4z"/></svg></button>
         <button class="ib" id="delBtn" data-tip="DELETE (⌫)"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
         <button class="ib go" id="replyBtn" data-tip="REPLY (R)"><svg viewBox="0 0 24 24"><path d="M10 6 4 12l6 6"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/></svg></button>
       </div>
@@ -217,6 +217,11 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <input class="field" id="sName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="YOUR NAME">
     <div class="small">SEALED INSIDE EACH MESSAGE, SO ONLY THE OTHER ONE SEES WHO IT'S FROM.</div>
   </div>
+  <div class="set" id="sToSet">
+    <label class="lab" for="sTo">SEND TO</label>
+    <input class="field" id="sTo" type="email" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="EMAIL ADDRESS">
+    <div class="small">SEND EMAILS IT HERE AT ONCE, THROUGH TELEX, WITHOUT LEAVING ULTRA. EMPTY = CHOOSE HOW EACH TIME.</div>
+  </div>
   <div class="set">
     <span class="lab">TYPEWRITER</span>
     <div class="seg" id="sPack"></div>
@@ -238,7 +243,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.15";
+const VERSION = "1.16";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const $ = (s) => document.querySelector(s);
@@ -282,6 +287,7 @@ function codeIn(s) {
 
 /* ---------- gibberish ---------- */
 const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rl = () => AZ[Math.floor(Math.random() * 26)];
 /* a message's look before DECRYPT: its sealed bytes as Enigma's five-letter groups */
 function groups(code, max) {
@@ -424,7 +430,7 @@ function renderList() {
   const L = $("#list");
   if (!S.msgs.length) { L.innerHTML = `<div class="empty">NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE</div>`; return; }
   L.innerHTML = S.msgs.slice().sort((a, b) => b.at - a.at).map((m) =>
-    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT"} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div>
+    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT" + (m.to ? " TO " + esc(m.to.toUpperCase()) : "")} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div>
      <button class="ib x" data-del="${m.c}" data-tip="DELETE"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join("");
 }
 /* 1.14: swipe left (touch) to delete — past a third of the way it goes, otherwise it springs back */
@@ -597,9 +603,17 @@ async function send() {
   sending = true;
   try {
     const code = await seal({ t, f: S.name || "", d: Date.now() }, S.word);
-    S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true }); save(); renderList();
+    S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true, to: S.to || "" }); save(); renderList();
     const text = linkText(code);
     bell();
+    /* 1.16: one tap — with a SEND TO address it goes straight out by email through TELEX, ULTRA staying put */
+    if (S.to && canMail()) {
+      show("list"); toast("SENDING TO " + S.to.toUpperCase() + " …");
+      const r = await mailOut(code, S.to);
+      if (r.ok) toast("SENT TO " + S.to.toUpperCase());
+      else { toast((r.error || "IT DIDN'T GO") + " · SEND IT ANOTHER WAY"); shareOut(text); }
+      return;
+    }
     if (NATIVE === "android") Android.share(text);
     else if (NATIVE === "mac") webkit.messageHandlers.ultra.postMessage({ share: text });
     else if (navigator.share) { try { await navigator.share({ text }); } catch (e) { copyText(text); toast("LINK COPIED · PASTE IT INTO A TEXT"); } }
@@ -608,6 +622,17 @@ async function send() {
   } finally { sending = false; }
 }
 $("#sendBtn").onclick = send;
+/* 1.16: quiet email through TELEX (Mac: TELEX's private socket; phone: TELEX's signed-apps-only doorway) */
+const canMail = () => NATIVE === "mac" || (NATIVE === "android" && !!Android.mail && Android.hasMail());
+const mailWait = {};
+function mailOut(code, to) {
+  const id = String(Date.now()) + Math.random().toString(36).slice(2, 6), link = SITE + "#" + code;
+  return new Promise((ok) => {
+    mailWait[id] = ok; setTimeout(() => { if (mailWait[id]) { delete mailWait[id]; ok({ ok: false, error: "TELEX DIDN'T ANSWER" }); } }, 75000);
+    if (NATIVE === "android") Android.mail(to, link, id); else webkit.messageHandlers.ultra.postMessage({ mail: { to, link, id } });
+  });
+}
+window.ULTRA_mailed = (id, ok, error) => { const f = mailWait[id]; if (f) { delete mailWait[id]; f({ ok: !!ok, error: error || "" }); } };
 /* 1.13: any message, sent or received, can go out again — the share sheet (TELEX, TEXTER, email…) opens with its link */
 function linkText(code) { return "ULTRA · MOST SECRET\n" + SITE + "#" + code; }
 async function shareOut(text) {
@@ -651,6 +676,9 @@ $("#drawerX").onclick = () => openDrawer(false);
 $("#sWord").value = S.word;
 $("#sWord").addEventListener("input", () => { S.word = norm($("#sWord").value); save(); });
 $("#sWordEye").onclick = () => { const e = $("#sWord"); e.type = e.type === "password" ? "text" : "password"; };
+$("#sTo").value = S.to || "";
+$("#sTo").addEventListener("input", () => { S.to = $("#sTo").value.trim().toLowerCase(); save(); });
+if (NATIVE === "web") $("#sToSet").style.display = "none";   /* her page sends by text or Messages, as before */
 $("#sName").value = S.name;
 $("#sName").addEventListener("input", () => { S.name = $("#sName").value.toUpperCase().trim(); save(); });
 function renderSeg() {
