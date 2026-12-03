@@ -226,6 +226,7 @@ const SND = (() => {
     SOUNDS,
     ctx: () => C(),
     now: () => C().currentTime,
+    latency: () => { const c = C(); return (c.outputLatency || 0) + (c.baseLatency || 0); },   // how long a sound takes to reach the speaker (big on phones)
     set(id) { choose(id); },
     get id() { return cur && cur.id; },
     setPitch(p) { pitch = p; if (cur) applyPitch(cur); },

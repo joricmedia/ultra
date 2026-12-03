@@ -332,7 +332,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.29";
+const VERSION = "1.30";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -804,7 +804,7 @@ function morseSet() { SND.set(MSOUNDS.some((m) => m[0] === S.msound) ? S.msound 
 function morseIn(text, delayMs, perMs, force) {
   if (!(force ? S.sound && S.vol > 0 && !muted && typeof SND !== "undefined" : morseReady())) return;
   try {
-    morseSet(); const t0 = SND.now() + delayMs / 1000, per = perMs / 1000, dd = S.mstyle === "dd";
+    morseSet(); const t0 = SND.now() + Math.max(0.01, delayMs / 1000 - Math.min(0.3, SND.latency())), per = perMs / 1000   /* 1.30: started early by the speaker delay, so each beep lands with its letter */, dd = S.mstyle === "dd";
     const vowel = (c) => /[aeiouyàáâäãåæèéêëìíîïòóôöõøùúûüÿ]/i.test(c);
     let end = t0;
     [...text].forEach((c, i) => {
