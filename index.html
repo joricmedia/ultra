@@ -150,7 +150,7 @@ label.lab,span.lab{font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #v-new .scroll{display:flex;flex-direction:column;gap:18px;max-width:640px;width:100%;margin:0 auto}
 /* 1.39: the boxes grow with the message and the page scrolls — a column must never squeeze them (Nick: text spilled out of SCRAMBLED) */
 #v-new .scroll>*{flex-shrink:0}
-body.caps #txt{text-transform:uppercase}
+body.caps #txt,body.caps #m-tape{text-transform:uppercase}   /* 1.41: C lit also shows messages you read in capitals, older ones too */
 .screen{position:relative;background:#0d0d0d;border:2px solid #333;min-height:150px;box-shadow:inset 0 0 22px rgba(0,0,0,.8)}
 .screen textarea,.screen.glow{font:var(--mW,700) 19px/1.55 var(--mFont,"Courier Prime","Courier New",monospace);letter-spacing:.08em;padding:14px 16px;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word}
 .screen textarea{position:relative;z-index:2;display:block;width:100%;min-height:150px;resize:none;border:0;outline:none;background:transparent;color:#f2f2f2;caret-color:var(--amber);overflow:hidden}
@@ -378,7 +378,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="morse-sound.js"></script>
 <script src="bletchley.js"></script>
 <script>
-const VERSION = "1.40";
+const VERSION = "1.41";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -1160,7 +1160,7 @@ const KEYMAP = [
   { id: "archv", g: "MESSAGES", keys: ["v"], d: "ARCHIVE ⇄ MESSAGES", w: "ARCHIVE", act: () => toggleArch() },
   { id: "hist", g: "MESSAGES", keys: ["b"], d: "BLETCHLEY PARK · THE CODEBREAKERS", w: "HISTORY", act: () => (view === "hist" ? show("list") : openHist()) },
   { id: "list", g: "MESSAGES", keys: ["l"], d: "ALL MESSAGES", w: "LIST", act: () => show("list") },
-  { id: "caps", g: "WRITING", keys: ["c"], d: "ALL CAPS ON / OFF (THE WHOLE MESSAGE)", w: "CAPS", act: () => setCaps(!S.caps) },
+  { id: "caps", g: "WRITING", keys: ["c"], d: "ALL CAPS: WRITE, SEND AND READ IN CAPITALS", w: "CAPS", act: () => setCaps(!S.caps) },
   { id: "capsT", g: "WRITING", fixed: true, keys: ["⌃C"], d: "ALL CAPS WHILE TYPING" },
   { id: "send", g: "WRITING", fixed: true, keys: ["⌘↩"], d: "SEND" },
   { id: "rotF", g: "ROTORS", keys: ["]"], d: "TURN THE RIGHT ROTOR ON", w: "ROTOR ▲", act: () => { stepRotors(1); snd(); } },
