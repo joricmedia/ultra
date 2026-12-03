@@ -54,14 +54,14 @@ header{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px 12
 /* 1.2: phone width — the header was wider than the screen and pushed the gear off the right edge */
 #gearBtn{flex-shrink:0}
 @media (max-width:460px){
-  header{gap:8px;padding:12px 6px 10px 14px}
-  .brand{font-size:20px;letter-spacing:.2em}
+  header{gap:6px;padding:12px 4px 10px 12px}
+  .brand{font-size:18px;letter-spacing:.14em}
   .stamp{font-size:9.5px;letter-spacing:.12em;padding:2px 5px}
-  .rotors{gap:14px}
-  .rotors span{width:34px;height:58px;font-size:20px;line-height:22px}
+  .rotors{gap:9px}
+  .rotors span{width:31px;height:58px;font-size:18px;line-height:22px}
   .rotors i{height:66px;margin-top:-33px}
   .rotors b{height:22px}
-  .rw em{width:16px;height:58px}
+  .rw em{width:13px;height:58px}
   #v-new .scroll{gap:12px;padding-top:12px}
   .screen textarea{min-height:110px}
 }
@@ -71,7 +71,7 @@ main{flex:1;min-height:0;position:relative}
 .view.on{display:flex}
 .scroll{flex:1;overflow:auto;padding:18px 16px 24px;-webkit-overflow-scrolling:touch}
 .bar{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 16px 16px;border-top:1px solid var(--line);background:var(--bg)}
-.bar .ib{width:52px;height:52px;background:var(--panel)}
+.bar .ib{width:52px;height:52px;background:var(--panel);border-radius:var(--btnR,0)}   /* 1.21: SETTINGS › BUTTON CORNERS */
 .bar .ib svg{width:26px;height:26px}
 .bar .ib.go{background:var(--amber);color:#151515}
 .bar .ib.go:hover{background:#ffc365}
@@ -128,6 +128,13 @@ label.lab,span.lab{font-size:11px;letter-spacing:.2em;color:var(--dim)}
 .board div{display:flex;gap:7px}
 .board i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px "Courier New",Courier,monospace;color:#6c6c6c;background:#1c1c1c;border:2px solid #2c2c2c;transition:color .35s,background .35s,box-shadow .35s}
 .board i.lit{color:#2a1a05;background:#ffbf55;box-shadow:0 0 14px rgba(255,178,63,.75);transition:none}
+/* 1.19: the lamps fill the width of the message box below, whatever the window's size (Nick: "all that space left and
+   right") — --lamp and --lgap are worked out from the board's width */
+.board{gap:var(--lgap,8px);align-items:stretch}
+.board div{gap:var(--lgap,7px);justify-content:center}
+.board i{width:var(--lamp,30px);height:var(--lamp,30px);font-size:calc(var(--lamp,30px) * .42);border-width:calc(var(--lamp,30px) / 16 + 1px)}
+.board i.lit{box-shadow:0 0 calc(var(--lamp,30px) / 2) rgba(255,178,63,.85),0 0 6px rgba(255,220,150,.9)}
+
 .to{display:flex;gap:10px;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 
 /* SETTINGS drawer, beside the window (no slide) */
@@ -146,12 +153,58 @@ body.drawer:not(.wide) #drawer{position:fixed;inset:0;z-index:40;border:0;paddin
 input[type=range]{width:100%;accent-color:var(--amber)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000;color:#fff;padding:9px 14px;font-size:12px;letter-spacing:.16em;z-index:60;display:none;max-width:90vw;text-align:center}
 #toast.on{display:block}
+
+/* 1.20: ALL CAPS lamp — the lampboard's glass lamp, between ULTRA and the rotors; lit and staying lit while ALL CAPS is on */
+.capk{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 19px "Courier New",Courier,monospace;color:#6c6c6c;background:#1c1c1c;border:3px solid #2c2c2c;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);cursor:pointer;padding:0}
+.capk.lit{color:#2a1a05;background:#ffbf55;border-color:#ffbf55;box-shadow:0 0 22px rgba(255,178,63,.85),0 0 6px rgba(255,220,150,.9)}
+@media (max-width:460px){.capk{width:32px;height:32px;font-size:14px;border-width:2px}}
+/* 1.20: KEYS — the shortcut board, TEMPUS's look: the whole Mac keyboard, gold caps in use, cyan STILL FREE, the list by job */
+#keys{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;display:none;--keyUse:var(--amber);--keyFree:#2EC4FF;--text:var(--ink)}
+#keys.open{display:block}
+html.keysw #app,html.keysw #drawer,html.keysw #toast{display:none!important}
+html.keysw #keys{display:block}
+#keysBody{width:1500px;padding:30px 30px 60px;--u:52px;--g:6px;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;transform-origin:0 0}
+.khead{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.ktitle{font-size:24px;font-weight:800;letter-spacing:.3em;color:var(--keyUse);text-shadow:0 0 10px rgba(255,178,63,.45)}
+.ktitle span{letter-spacing:0;margin:0 .3em}
+.ktop{display:flex;gap:30px;align-items:flex-start}
+.krow{display:flex;gap:var(--g);margin-bottom:var(--g)}
+.kgap{height:var(--u)}
+.kc{width:calc(var(--u) * var(--w,1) + var(--g) * (var(--w,1) - 1));height:var(--u);flex:none;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box}
+.kc .kl{font-size:16px;font-weight:700;line-height:1}
+.kc .kl.sm{font-size:11px;letter-spacing:.06em}
+.kc .kw{font-size:8.5px;letter-spacing:.04em;line-height:1.05;text-align:center;padding:0 2px}
+.kc.use{border:1.5px solid var(--keyUse);color:var(--keyUse);background:rgba(255,178,63,.09);box-shadow:0 0 10px rgba(255,178,63,.12)}
+.kc.free{border:1.5px solid var(--keyFree);color:var(--keyFree)}
+.kc.sys{background:rgba(238,238,238,.08);color:rgba(238,238,238,.5)}
+.kc.blank{visibility:hidden}
+button.kc{font:inherit;cursor:pointer;padding:0}
+.kc.rk:hover{background:rgba(255,178,63,.22)}
+.kc.use.wait{background:var(--keyUse);color:#0b0b0b}
+.kc.wide{width:auto;min-width:var(--u);padding:0 12px}
+.kfree{border:1.5px solid var(--keyFree);border-radius:10px;padding:18px 18px 12px;flex:1;align-self:flex-start}
+.kft{color:var(--keyFree);font-size:14px;letter-spacing:.2em;margin-bottom:14px}
+.kfg{display:grid;grid-template-columns:repeat(auto-fill,var(--u));gap:var(--g)}
+.kgroups{display:grid;grid-template-columns:repeat(4,1fr);gap:30px 36px;margin-top:34px}
+.kgt{color:var(--keyUse);font-size:14px;font-weight:800;letter-spacing:.22em;margin-bottom:14px}
+.krw{display:flex;align-items:center;gap:14px;margin-bottom:9px}
+.kcs{display:flex;gap:var(--g);flex:none}
+.kd{font-size:14px;letter-spacing:.1em;line-height:1.4;color:var(--text)}
+.kdw{flex:1;min-width:0;height:34px;background:transparent;border:1.5px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-size:13px;letter-spacing:.1em;text-transform:uppercase;padding:0 10px;outline:none}
+.kdw:focus{border-color:var(--keyUse)}
+.kwbar{display:flex;align-items:center;gap:10px;margin-top:28px;font-size:13px;letter-spacing:.1em}
+.kbtn{background:#2b2b2b;color:var(--ink);padding:8px 12px;font-size:12px;letter-spacing:.12em;border-radius:0}
+.kbtn:hover{background:#3a3a3a}
+.knote{font-size:12px;letter-spacing:.1em;line-height:1.7;color:var(--dim);max-width:560px}
+.kfoot{border-top:1px solid var(--line);margin-top:30px;padding-top:22px;display:flex;gap:24px;align-items:flex-start}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <div class="brand">ULTRA</div>
+    <div class="sp"></div>
+    <button class="capk" id="capsKey" data-tip="ALL CAPS (C)">C</button>
     <div class="sp"></div>
     <div class="rotors" id="rotors" data-tip="TURN THE ROTORS"><div class="rw"><em></em><span>U</span></div><div class="rw"><em></em><span>L</span></div><div class="rw"><em></em><span>T</span></div></div>
     <button class="ib" id="gearBtn" data-tip="SETTINGS (,)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -203,6 +256,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   </main>
   <div id="toast"></div>
 </div>
+<div id="keys" aria-hidden="true"><div id="keysBody"></div></div>
 
 <aside id="drawer">
   <h2>SETTINGS<span class="sp"></span><button class="ib" id="drawerX" data-tip="CLOSE (,)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
@@ -227,6 +281,10 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div class="seg" id="sPack"></div>
   </div>
   <div class="set">
+    <span class="lab">BUTTON CORNERS</span>
+    <div class="row"><span class="small">SHARP</span><input type="range" id="sCorner" min="0" max="26" step="1"><span class="small">ROUND</span></div>
+  </div>
+  <div class="set">
     <span class="lab">ROTORS</span>
     <div class="seg" id="sRing"></div>
   </div>
@@ -236,16 +294,19 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   </div>
   <div class="set">
     <span class="lab">KEYS</span>
-    <div class="small">N NEW MESSAGE · R REPLY · ⌘RETURN SEND · ESC BACK · ⌘V OPEN A PASTED LINK · , SETTINGS · SPACE DECRYPT · ⌫ DELETE THE OPEN MESSAGE</div>
+    <div class="row"><button class="kbtn" id="keysBtn">KEYBOARD SHORTCUTS · `</button></div>
+    <div class="small">THE WHOLE KEYBOARD: WHAT EACH KEY DOES, WHICH ARE STILL FREE. CLICK A SHORTCUT, PRESS A NEW KEY.</div>
   </div>
   <div class="small" id="ver"></div>
 </aside>
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.16";
+const VERSION = "1.21";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
+const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
+if (KEYSW) document.documentElement.classList.add("keysw");
 const $ = (s) => document.querySelector(s);
 const PACKS = [["V-ROYAL-1936", "ROYAL 1936"], ["V-TRIUMPH", "TRIUMPH"], ["V-IBM-SELECTRIC", "SELECTRIC"]];
 
@@ -572,7 +633,17 @@ function rescramble() {
   return mid;
 }
 let glowText = "";
+/* 1.20: ALL CAPS — what you type comes out in capitals (only the new letters; what's written stays as it was) */
+function capsIn() {
+  if (!S.caps) return; const v = txt.value, old = glowText;
+  let a = 0; while (a < v.length && a < old.length && v[a] === old[a]) a++;
+  let b = 0; while (b < v.length - a && b < old.length - a && v[v.length - 1 - b] === old[old.length - 1 - b]) b++;
+  const mid = v.slice(a, v.length - b), up = mid.toUpperCase(); if (mid === up) return;
+  const ss = txt.selectionStart, se = txt.selectionEnd;
+  txt.value = v.slice(0, a) + up + v.slice(v.length - b); txt.setSelectionRange(ss, se);
+}
 txt.addEventListener("input", (e) => {
+  capsIn();
   const before = glowText.length, mid = rescramble();
   const last = mid.length ? mid[mid.length - 1] : null;
   const typed = mid.filter((c) => !keep(c)).length;
@@ -583,6 +654,12 @@ txt.addEventListener("input", (e) => {
 });
 const BOARD = ["QWERTZUIO", "ASDFGHJK", "PYXCVBNML"];
 $("#board").innerHTML = BOARD.map((r) => `<div>${[...r].map((c) => `<i data-l="${c}">${c}</i>`).join("")}</div>`).join("");
+function sizeLamps() {
+  const b = $("#board"), w = b.clientWidth; if (!w) return;
+  const g = Math.max(6, Math.round(w * 0.02)), d = Math.min(76, Math.floor((w - 8 * g) / 9));
+  b.style.setProperty("--lgap", g + "px"); b.style.setProperty("--lamp", d + "px");
+}
+addEventListener("resize", sizeLamps);
 let litT = 0;
 function lamp(c) {
   document.querySelectorAll("#board i.lit").forEach((e) => e.classList.remove("lit"));
@@ -591,7 +668,7 @@ function lamp(c) {
 }
 function compose() {
   txt.value = ""; scr = []; glowText = ""; rescramble(); $("#n-note").textContent = "";
-  show("new"); setTimeout(() => txt.focus(), 30); warm();
+  show("new"); sizeLamps(); setTimeout(() => txt.focus(), 30); warm();
 }
 $("#newBack").onclick = () => show(openCode && view === "new" && S.msgs.some((m) => m.c === openCode) ? "msg" : "list");
 $("#newBtn").onclick = compose;
@@ -606,7 +683,11 @@ async function send() {
     S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true, to: S.to || "" }); save(); renderList();
     const text = linkText(code);
     bell();
-    /* 1.16: one tap — with a SEND TO address it goes straight out by email through TELEX, ULTRA staying put */
+    /* 1.21: one tap — into the ULTRA MAILBOX; the other ULTRA picks it up by itself */
+    { show("list"); toast("SENDING …");
+      const r = await postMail(code);
+      if (r.ok) { const m = S.msgs.find((x) => x.c === code); if (m) m.mailed = true; save(); toast("SENT"); return; }
+      toast(r.error + " · SEND IT ANOTHER WAY"); shareOut(text); return; }
     if (S.to && canMail()) {
       show("list"); toast("SENDING TO " + S.to.toUpperCase() + " …");
       const r = await mailOut(code, S.to);
@@ -622,6 +703,51 @@ async function send() {
   } finally { sending = false; }
 }
 $("#sendBtn").onclick = send;
+/* ---------- 1.21: the ULTRA MAILBOX — ULTRA to ULTRA, no other app (Nick: "the whole point is to not have to use other apps")
+   SEND leaves the sealed message in a mailbox online (joric-ultra.netlify.app); every ULTRA with the same SECRET WORD picks
+   it up by itself. The mailbox's name is worked out from the word (PBKDF2, a different salt from the lock), so only the
+   two of you can find it, and what's in it is the same gibberish as always. ---------- */
+const MAILBOX = "https://joric-ultra.netlify.app/api/ultra";
+if (!S.dev) { S.dev = b64u(rnd(12)); save(); }
+let chCache = { w: null, ch: null };
+async function channel() {
+  const w = norm(S.word); if (!w) return null;
+  if (chCache.w === w) return chCache.ch;
+  const base = await crypto.subtle.importKey("raw", te.encode(w), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: te.encode("ULTRA MAILBOX 1"), iterations: 150000, hash: "SHA-256" }, base, 256);
+  const ch = [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  chCache = { w, ch }; return ch;
+}
+async function postMail(code) {
+  try {
+    const ch = await channel(); if (!ch) return { ok: false, error: "SET THE SECRET WORD FIRST" };
+    const r = await fetch(MAILBOX, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ch, dev: S.dev, code }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return { ok: false, error: j.error || "THE MAILBOX SAID NO" };
+    return { ok: true, at: j.at };
+  } catch (e) { return { ok: false, error: "NO INTERNET" }; }
+}
+let checking = false;
+async function checkMail() {
+  if (checking || KEYSW || document.hidden) return; checking = true;
+  try {
+    const ch = await channel(); if (!ch) return;
+    if (S.mailCh !== ch) { S.mailCh = ch; S.since = 0; }   /* a new word: a new mailbox, read from its start */
+    const r = await fetch(MAILBOX + "?ch=" + ch + "&since=" + (S.since || 0), { cache: "no-store" }); if (!r.ok) return;
+    const { msgs } = await r.json(); let fresh = 0;
+    for (const m of msgs || []) {
+      S.since = Math.max(S.since || 0, m.at);
+      if (m.dev === S.dev || S.msgs.some((x) => x.c === m.code)) continue;
+      S.msgs.push({ c: m.code, dir: "in", at: m.at, seen: false }); fresh++;
+    }
+    save();
+    if (fresh) { renderList(); bell(); toast(fresh === 1 ? "NEW MESSAGE" : fresh + " NEW MESSAGES"); }
+  } catch (e) {} finally { checking = false; }
+}
+setInterval(checkMail, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkMail(); });
+addEventListener("focus", checkMail);
+window.ULTRA_resumed = checkMail;
+
 /* 1.16: quiet email through TELEX (Mac: TELEX's private socket; phone: TELEX's signed-apps-only doorway) */
 const canMail = () => NATIVE === "mac" || (NATIVE === "android" && !!Android.mail && Android.hasMail());
 const mailWait = {};
@@ -678,7 +804,7 @@ $("#sWord").addEventListener("input", () => { S.word = norm($("#sWord").value); 
 $("#sWordEye").onclick = () => { const e = $("#sWord"); e.type = e.type === "password" ? "text" : "password"; };
 $("#sTo").value = S.to || "";
 $("#sTo").addEventListener("input", () => { S.to = $("#sTo").value.trim().toLowerCase(); save(); });
-if (NATIVE === "web") $("#sToSet").style.display = "none";   /* her page sends by text or Messages, as before */
+$("#sToSet").style.display = "none";   /* 1.21: the ULTRA MAILBOX replaced emailing through TELEX (kept in the code, unused) */
 $("#sName").value = S.name;
 $("#sName").addEventListener("input", () => { S.name = $("#sName").value.toUpperCase().trim(); save(); });
 function renderSeg() {
@@ -689,6 +815,10 @@ function renderSeg() {
 $("#sPack").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; S.pack = b.dataset.p; save(); renderSeg(); KLIK.load(S.pack).then(() => snd()); syncNative(); };
 $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.sound = b.dataset.s === "1"; save(); renderSeg(); snd(); hushKlik(); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
+/* 1.21: BUTTON CORNERS — the bottom buttons from square to round, as Nick likes them */
+const corners = () => document.documentElement.style.setProperty("--btnR", (S.corner || 0) + "px");
+$("#sCorner").value = S.corner || 0; corners();
+$("#sCorner").addEventListener("input", () => { S.corner = +$("#sCorner").value; save(); corners(); });
 $("#sVol").value = S.vol;
 $("#sVol").addEventListener("input", () => { S.vol = +$("#sVol").value; save(); });
 $("#sVol").addEventListener("change", () => { syncNative(); syncBin(); snd(); hushKlik(); });
@@ -696,21 +826,168 @@ renderSeg();
 $("#ver").textContent = "ULTRA " + VERSION + (NATIVE === "web" ? "" : " · " + NATIVE.toUpperCase());
 
 /* ---------- keys ---------- */
+/* 1.20: ALL CAPS on/off — the lamp in the header lights and stays lit */
+function setCaps(on) { S.caps = !!on; save(); $("#capsKey").classList.toggle("lit", S.caps); if (KEYSW) post({ keymap: { caps: S.caps } }); }
+$("#capsKey").classList.toggle("lit", !!S.caps);
+$("#capsKey").onclick = () => { setCaps(!S.caps); if (view === "new") txt.focus(); };
+function stepMsg(dir) {
+  const L = S.msgs.slice().sort((x, y) => y.at - x.at); if (!L.length) return;
+  const i = L.findIndex((m) => m.c === openCode);
+  const n = view === "msg" && i >= 0 ? Math.max(0, Math.min(L.length - 1, i + dir)) : 0;
+  openMsg(L[n].c);
+}
+function nextPack() { const i = PACKS.findIndex((p) => p[0] === S.pack); S.pack = PACKS[(i + 1) % PACKS.length][0]; save(); renderSeg(); KLIK.load(S.pack).then(() => snd()); syncNative(); toast(PACKS[(i + 1) % PACKS.length][1]); }
+
+/* 1.20: KEYS — one list drives everything: what the keys do, the gold caps on the board, STILL FREE and the rows.
+   Single keys can be moved (click one in the list, press its new key; a key in use swaps places). */
+const KEYMAP = [
+  { id: "new", g: "MESSAGES", keys: ["n"], d: "NEW MESSAGE", w: "NEW", act: () => { if (view !== "new") compose(); } },
+  { id: "reply", g: "MESSAGES", keys: ["r"], d: "REPLY", w: "REPLY", act: () => { if (view === "msg" && $("#replyBtn").style.visibility !== "hidden") compose(); } },
+  { id: "decrypt", g: "MESSAGES", keys: [" "], d: "DECRYPT", w: "DECRYPT", act: () => { if (view === "msg" && $("#decBtn").style.display !== "none") decrypt(); } },
+  { id: "again", g: "MESSAGES", keys: ["a"], d: "SEND ANOTHER WAY", w: "SEND AGAIN", act: () => { if (view === "msg" && openCode) shareOut(linkText(openCode)); } },
+  { id: "del", g: "MESSAGES", keys: ["Backspace"], d: "DELETE THE MESSAGE", w: "DELETE", act: () => { if (view === "msg" && openCode) delMsg(openCode); } },
+  { id: "newer", g: "MESSAGES", keys: ["ArrowUp"], d: "NEWER MESSAGE", w: "NEWER", act: () => stepMsg(-1) },
+  { id: "older", g: "MESSAGES", keys: ["ArrowDown"], d: "OLDER MESSAGE", w: "OLDER", act: () => stepMsg(1) },
+  { id: "list", g: "MESSAGES", keys: ["l"], d: "ALL MESSAGES", w: "LIST", act: () => show("list") },
+  { id: "caps", g: "WRITING", keys: ["c"], d: "ALL CAPS ON / OFF", w: "CAPS", act: () => setCaps(!S.caps) },
+  { id: "capsT", g: "WRITING", fixed: true, keys: ["⌃C"], d: "ALL CAPS WHILE TYPING" },
+  { id: "send", g: "WRITING", fixed: true, keys: ["⌘↩"], d: "SEND" },
+  { id: "rotF", g: "ROTORS", keys: ["]"], d: "TURN THE RIGHT ROTOR ON", w: "ROTOR ▲", act: () => { stepRotors(1); snd(); } },
+  { id: "rotB", g: "ROTORS", keys: ["["], d: "TURN IT BACK", w: "ROTOR ▼", act: () => { stepRotors(-1); snd(); } },
+  { id: "day", g: "ROTORS", keys: ["d"], d: "THE DAY'S SETTING", w: "DAY", act: () => { showRotors(daySetting()); snd(); } },
+  { id: "sound", g: "SOUND", keys: ["s"], d: "SOUND ON / OFF", w: "SOUND", act: () => { S.sound = !S.sound; save(); renderSeg(); hushKlik(); toast(S.sound ? "SOUND ON" : "SOUND OFF"); snd(); } },
+  { id: "tw", g: "SOUND", keys: ["t"], d: "NEXT TYPEWRITER", w: "TYPEWR.", act: nextPack },
+  { id: "set", g: "ULTRA", keys: [","], d: "SETTINGS", w: "SETTINGS", act: () => openDrawer() },
+  { id: "keys", g: "ULTRA", keys: ["`"], d: "KEYS (THIS BOARD)", w: "KEYS", act: () => toggleKeys() },
+  { id: "back", g: "ULTRA", fixed: true, keys: ["ESC"], d: "BACK · CLOSE" },
+  { id: "paste", g: "ULTRA", fixed: true, keys: ["⌘V"], d: "OPEN A PASTED LINK" }
+];
+const keysOf = (s) => (S.keyOv && S.keyOv[s.id]) || s.keys;
+const descOf = (s) => (S.keyDescs && S.keyDescs[s.id]) || s.d;
+const TAKEN = () => { const m = {}; KEYMAP.forEach((s) => { if (!s.fixed) keysOf(s).forEach((k) => (m[k] = s.w)); }); m.Escape = "BACK"; return m; };
+const KB = [
+  [["Escape", "ESC", 1.5], ...Array.from({ length: 12 }, (_, i) => ["F" + (i + 1), "F" + (i + 1), 1, "sys"])],
+  [["`", "`"], ..."1234567890".split("").map((c) => [c, c]), ["-", "-"], ["=", "="], ["Backspace", "⌫", 2.1]],
+  [["Tab", "⇥", 1.5, "sys"], ..."qwertyuiop".split("").map((c) => [c, c.toUpperCase()]), ["[", "["], ["]", "]"], ["\\", "\\", 1.6]],
+  [["CapsLock", "⇪", 1.8, "sys"], ..."asdfghjkl".split("").map((c) => [c, c.toUpperCase()]), [";", ";"], ["'", "'"], ["Enter", "↩", 2.34]],
+  [["ShiftL", "⇧", 2.3, "sys"], ..."zxcvbnm".split("").map((c) => [c, c.toUpperCase()]), [",", ","], [".", "."], ["/", "/"], ["ShiftR", "⇧", 2.97, "sys"]],
+  [["CtrlL", "^", 1.5, "sys"], ["OptL", "⌥", 1.2, "sys"], ["CmdL", "⌘", 1.5, "sys"], [" ", "", 6.95], ["CmdR", "⌘", 1.5, "sys"], ["OptR", "⌥", 1.2, "sys"], ["CtrlR", "^", 1.5, "sys"]]
+];
+const NAV = [[["Fn", "FN", 1, "sys"], ["Home", "HOME"], ["PageUp", "PG UP"]], [["Delete", "⌦"], ["End", "END"], ["PageDown", "PG DN"]]];
+const TYPING = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./".split("");
+const CAPNAME = { Escape: "ESC", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", " ": "SPACE", Enter: "RET", Backspace: "⌫" };
+const capLabel = (k) => CAPNAME[k] || k.toUpperCase();
+const REKEYABLE = (k) => TYPING.includes(k) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Backspace", "Home", "End", "PageUp", "PageDown"].includes(k);
+let rekey = null, wordEdit = false;
+function kcap(key, label, w, kind, taken) {
+  const word = taken[key], cls = kind === "sys" && !word ? "sys" : word ? "use" : "free";
+  const lab = label.length > 3 ? `<span class="kl sm">${label}</span>` : `<span class="kl">${label}</span>`;
+  return `<div class="kc ${cls}" style="--w:${w || 1}">${lab}${word ? `<span class="kw">${esc(word)}</span>` : ""}</div>`;
+}
+function buildKeys() {
+  const taken = TAKEN();
+  const kb = KB.map((row) => `<div class="krow">${row.map(([k, l, w, kind]) => kcap(k, l, w, kind, taken)).join("")}</div>`).join("");
+  const nav = `<div class="knav">${NAV.map((row) => `<div class="krow">${row.map(([k, l, w, kind]) => kcap(k, l, w, kind, taken)).join("")}</div>`).join("")}` +
+    `<div class="krow kgap"></div><div class="krow"><div class="kc blank"></div>${kcap("ArrowUp", "↑", 1, "", taken)}<div class="kc blank"></div></div>` +
+    `<div class="krow">${kcap("ArrowLeft", "←", 1, "", taken)}${kcap("ArrowDown", "↓", 1, "", taken)}${kcap("ArrowRight", "→", 1, "", taken)}</div></div>`;
+  const free = TYPING.filter((k) => !taken[k]);
+  const freeHTML = `<div class="kfree"><div class="kft">STILL FREE · ${free.length}</div><div class="kfg">${free.map((k) => `<div class="kc free"><span class="kl">${esc(k.toUpperCase())}</span></div>`).join("")}</div></div>`;
+  const groups = [...new Set(KEYMAP.map((s) => s.g))];
+  const rows = (g) => KEYMAP.filter((s) => s.g === g).map((s) =>
+    `<div class="krw"><div class="kcs">${keysOf(s).map((k, i) => {
+      const wait = rekey && rekey.id === s.id && rekey.i === i, L = capLabel(k);
+      return s.fixed ? `<div class="kc use${L.length > 2 ? " wide" : ""}"><span class="kl${L.length > 3 ? " sm" : ""}">${esc(L)}</span></div>`
+        : `<button class="kc use rk${wait ? " wait" : ""}${L.length > 3 ? " wide" : ""}" data-rekey="${s.id}:${i}" data-tip="CLICK, THEN PRESS A NEW KEY"><span class="kl${L.length > 3 ? " sm" : ""}">${wait ? "?" : esc(L)}</span></button>`;
+    }).join("")}</div>${wordEdit ? `<input class="kdw" data-w="${s.id}" value="${esc(descOf(s))}" placeholder="${esc(s.d)}" spellcheck="false">` : `<div class="kd">${esc(descOf(s))}</div>`}</div>`).join("");
+  const wordBar = wordEdit
+    ? `<b style="color:var(--keyUse)">REWORD ANY SHORTCUT BELOW</b><span style="flex:1"></span><button class="kbtn" data-act="kwSave">SAVE WORDING</button><button class="kbtn" data-act="kwCancel">CANCEL</button><button class="kbtn" data-act="kwOrig">PUT BACK THE ORIGINAL WORDING</button>`
+    : `<span style="flex:1"></span><button class="kbtn" data-act="kwEdit">EDIT WORDING</button>`;
+  $("#keysBody").innerHTML =
+    `<div class="khead"><div class="ktitle">ULTRA <span>—</span> KEYS</div><button class="kbtn" data-act="keysClose">CLOSE · \`</button></div>` +
+    `<div class="ktop"><div class="kboard">${kb}</div>${nav}${freeHTML}</div>` +
+    `<div class="kwbar">${wordBar}</div>` +
+    `<div class="kgroups">${groups.map((g) => `<div class="kgrp"><div class="kgt">${g}</div>${rows(g)}</div>`).join("")}</div>` +
+    `<div class="kfoot"><div class="knote">${rekey ? "PRESS THE NEW KEY · ESC TO CANCEL" : "CLICK ANY KEY IN THE LISTS ABOVE, THEN PRESS ITS NEW KEY. A KEY ALREADY IN USE SWAPS PLACES, SO NOTHING IS LOST. ` OPENS AND CLOSES THIS BOARD, EVEN WHILE YOU TYPE."}</div><span style="flex:1"></span><button class="kbtn" data-act="keysDefault">RESET KEYS</button></div>`;
+  fitKeys();
+}
+/* the board keeps its proportions and shrinks to fit a smaller window */
+function fitKeys() { const b = $("#keysBody"); if (b) b.style.zoom = Math.min(1, (innerWidth - 10) / 1500); }
+addEventListener("resize", () => { if (KEYSW || $("#keys").classList.contains("open")) fitKeys(); });
+const post = (o) => { try { webkit.messageHandlers.ultra.postMessage(o); } catch (e) {} };
+/* on the Mac the board has a window of its own; on a web page it covers the page */
+function toggleKeys(on) {
+  if (KEYSW) { post({ keys: "hide" }); return; }
+  if (NATIVE === "mac") { post({ keys: on === undefined ? "toggle" : on ? "show" : "hide" }); return; }
+  const k = $("#keys"), open = on === undefined ? !k.classList.contains("open") : on;
+  if (open) { wordEdit = false; rekey = null; buildKeys(); }
+  k.classList.toggle("open", open); k.setAttribute("aria-hidden", open ? "false" : "true");
+}
+$("#keysBtn").onclick = () => toggleKeys(true);
+if (NATIVE === "android") $("#keysBtn").closest(".set").style.display = "none";   /* the phone has no keyboard shortcuts */
+/* moves and wording are kept, and on the Mac handed to the main window as well */
+function keysChanged() { save(); buildKeys(); if (KEYSW) post({ keymap: { keyOv: S.keyOv || {}, keyDescs: S.keyDescs || {} } }); }
+window.ULTRA_setKeys = (o) => { if ("keyOv" in o) S.keyOv = o.keyOv; if ("keyDescs" in o) S.keyDescs = o.keyDescs; if ("caps" in o) { S.caps = o.caps; $("#capsKey").classList.toggle("lit", !!S.caps); } save(); };
+window.ULTRA_key = (k) => { const s = KEYMAP.find((x) => !x.fixed && keysOf(x).includes(k)); if (s) s.act(); };
+window.ULTRA_keysShown = () => { wordEdit = false; rekey = null; try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {} buildKeys(); };
+function setKey(s, i, k) {
+  const mine = keysOf(s).slice(), was = mine[i];
+  if (k !== was) {
+    const other = KEYMAP.find((x) => x !== s && !x.fixed && keysOf(x).includes(k));
+    S.keyOv = Object.assign({}, S.keyOv || {});
+    if (other) { const om = keysOf(other).slice(); om[om.indexOf(k)] = was; S.keyOv[other.id] = om; toast(capLabel(k) + " AND " + capLabel(was) + " SWAPPED"); }
+    mine[i] = k; S.keyOv[s.id] = mine;
+  }
+  keysChanged();
+}
+function kwSave() {
+  const w = {}; document.querySelectorAll("#keysBody .kdw").forEach((f) => { const s = KEYMAP.find((x) => x.id === f.dataset.w), t = f.value.trim().toUpperCase(); if (s && t && t !== s.d) w[s.id] = t; });
+  S.keyDescs = w; wordEdit = false; keysChanged();
+}
+$("#keysBody").addEventListener("keydown", (e) => {
+  if (!e.target.classList.contains("kdw")) return;
+  if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); kwSave(); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); wordEdit = false; buildKeys(); }
+});
+$("#keysBody").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act]")?.dataset.act;
+  if (a === "keysClose") { toggleKeys(false); return; }
+  if (a === "kwEdit") { wordEdit = true; rekey = null; buildKeys(); const f = document.querySelector("#keysBody .kdw"); if (f) f.focus(); return; }
+  if (a === "kwCancel") { wordEdit = false; buildKeys(); return; }
+  if (a === "kwSave") { kwSave(); return; }
+  if (a === "kwOrig") { document.querySelectorAll("#keysBody .kdw").forEach((f) => { f.value = KEYMAP.find((x) => x.id === f.dataset.w).d; }); return; }
+  if (a === "keysDefault") { S.keyOv = {}; rekey = null; keysChanged(); toast("KEYS BACK AS THEY CAME"); return; }
+  const b = e.target.closest("[data-rekey]"); if (!b) return;
+  const [id, i] = b.dataset.rekey.split(":");
+  rekey = rekey && rekey.id === id && rekey.i === +i ? null : { id, i: +i };
+  buildKeys();
+});
+
 document.addEventListener("keydown", (e) => {
   const inBox = e.target.closest && e.target.closest("input,textarea");
+  let k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === "~") k = "`"; if (k === "Delete") k = "Backspace";
+  /* the KEYS board (its own window on the Mac, or over the page) */
+  const boardUp = KEYSW || $("#keys").classList.contains("open");
+  if (boardUp && !(e.target.classList && e.target.classList.contains("kdw"))) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (rekey) { const s = KEYMAP.find((x) => x.id === rekey.id), i = rekey.i; rekey = null; if (k === "Escape" || !REKEYABLE(k)) { buildKeys(); return; } setKey(s, i, k); return; }
+    if (k === "`" || k === "Escape" || keysOf(KEYMAP.find((x) => x.id === "keys")).includes(k)) { toggleKeys(false); return; }
+    if (KEYSW) post({ relay: k });   /* any other shortcut is done by the main window */
+    return;
+  }
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && view === "new") { e.preventDefault(); send(); return; }
+  if (e.ctrlKey && !e.metaKey && !e.altKey && k === "c") { e.preventDefault(); setCaps(!S.caps); return; }   /* ⌃C: ALL CAPS while typing */
   if (e.key === "Escape") {
     e.preventDefault();
     if (document.body.classList.contains("drawer")) openDrawer(false);
     else if (view !== "list") { show(view === "new" && openCode && S.msgs.some((m) => m.c === openCode) && $("#decBtn").style.display === "none" ? "msg" : "list"); }
     return;
   }
-  if (inBox || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === ",") { e.preventDefault(); openDrawer(); }
-  else if ((e.key === "n" || e.key === "N") && view !== "new") { e.preventDefault(); compose(); }
-  else if ((e.key === "r" || e.key === "R") && view === "msg" && $("#replyBtn").style.visibility !== "hidden") { e.preventDefault(); compose(); }
-  else if (e.key === " " && view === "msg" && $("#decBtn").style.display !== "none") { e.preventDefault(); decrypt(); }
-  else if ((e.key === "Backspace" || e.key === "Delete") && view === "msg" && openCode) { e.preventDefault(); delMsg(openCode); }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (inBox && k !== "`") return;   /* ` works while typing (Nick, 11-24) */
+  const s = KEYMAP.find((x) => !x.fixed && keysOf(x).includes(k)); if (!s) return;
+  e.preventDefault(); s.act();
 });
 /* the phone's back button */
 window.ULTRA_back = () => {
@@ -727,8 +1004,8 @@ function fromHash() {
 }
 addEventListener("hashchange", fromHash);
 renderList();
-warm();
-if (!fromHash()) show("list");
+if (KEYSW) buildKeys(); else { warm(); setTimeout(checkMail, 600); }
+if (!KEYSW && !fromHash()) show("list");
 if (/[?&]test=/.test(location.search)) window.ULTRA_test = { seal, unseal, codeIn, groups, daySetting, S };
 </script>
 </body>
