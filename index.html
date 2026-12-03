@@ -335,7 +335,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.33";
+const VERSION = "1.34";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -486,11 +486,12 @@ rotorEls.forEach((drum, i) => {
   let acc = 0;
   e.addEventListener("wheel", (ev) => { ev.preventDefault(); acc += ev.deltaY; while (acc >= 30) { acc -= 30; turn(1); } while (acc <= -30) { acc += 30; turn(-1); } }, { passive: false });
 });
-const NOTCH = [null, 4, 21];   /* middle carries left past E, right carries middle past V */
+const stepN = [0, 0, 0];   /* steps each drum has made, for the carries */
 function stepRotors(dir, ms) {
   ms = ms == null ? 110 : ms;
-  const notch = (i) => (dateMode() ? N(i) - 1 : NOTCH[i]);   /* the date drums carry as they wrap round */
-  const turn = (i) => { const was = rot[i]; rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, ms); return dir > 0 ? was === notch(i) : rot[i] === notch(i); };
+  /* 1.34: a carry every 4th step (Nick: "only the last dial moving") — the middle turns every 4 letters, the left every 16,
+     like the many-notched naval rotors; carries counted on the steps themselves so they work on any drum size */
+  const turn = (i) => { rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, ms); stepN[i] += dir; return ((stepN[i] % 4) + 4) % 4 === 0; };
   if (turn(2) && turn(1)) turn(0);
 }
 showRotors(daySetting());
