@@ -319,6 +319,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="seg" id="sDial"></div>
     <div class="seg" id="sDfmt"></div>
     <div class="seg" id="sRing"></div>
+    <div class="small" id="sDialSay"></div>
   </div>
   <div class="set">
     <span class="lab">SOUND</span>
@@ -335,7 +336,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.34";
+const VERSION = "1.35";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -378,15 +379,19 @@ async function keyFor(word, salt) {
   const base = await crypto.subtle.importKey("raw", te.encode(norm(word)), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-async function seal(obj, word) {
-  const salt = rnd(16), iv = rnd(12), k = await keyFor(word, salt);
+/* 1.35: DIALS › KEY — the dial setting is part of the lock too, like Enigma's daily rotor setting. Such a message starts
+   with byte 2 instead of 1 and its key is PBKDF2 of WORD|SETTING (three letters, e.g. ULT). Byte-1 links stay as they were. */
+const keySet = () => (S.keyRot || [20, 11, 19]).map((x) => AZ[x]).join("");
+async function seal(obj, word, set) {
+  const salt = rnd(16), iv = rnd(12), k = await keyFor(set ? norm(word) + "|" + set : word, salt);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, te.encode(JSON.stringify(obj))));
-  const out = new Uint8Array(1 + 16 + 12 + ct.length); out[0] = 1; out.set(salt, 1); out.set(iv, 17); out.set(ct, 29);
+  const out = new Uint8Array(1 + 16 + 12 + ct.length); out[0] = set ? 2 : 1; out.set(salt, 1); out.set(iv, 17); out.set(ct, 29);
   return b64u(out);
 }
-async function unseal(code, word) {
-  const b = unb64u(code); if (b[0] !== 1 || b.length < 46) throw new Error("not ULTRA");
-  const k = await keyFor(word, b.slice(1, 17));
+const needsDials = (code) => { try { return unb64u(code)[0] === 2; } catch (e) { return false; } };
+async function unseal(code, word, set) {
+  const b = unb64u(code); if ((b[0] !== 1 && b[0] !== 2) || b.length < 46) throw new Error("not ULTRA");
+  const k = await keyFor(b[0] === 2 ? norm(word) + "|" + (set || keySet()) : word, b.slice(1, 17));
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(17, 29) }, k, b.slice(29));
   return JSON.parse(td.decode(pt));
 }
@@ -423,17 +428,32 @@ const setRow = () => (ROW = innerWidth <= 460 ? 22 : 26); setRow(); addEventList
 /* 1.32: DIALS › TODAY'S DATE (standard, Nick's idea) — the drums read today: month 01–12, day 01–31, year 00–99, in
    US 12-02-26, EURO 02-12-26 or INTL 26-12-02 order. They still step as you type and decrypt (the right drum carries the
    next one on as it wraps round, like a calendar) and roll home to the date afterwards. ENIGMA = the 1.11 rings. */
-const dateMode = () => S.dial !== "enigma";
+/* 1.35: five jobs for the dials — DATE (standard), ENIGMA, KEY (the setting locks the message), COUNT (every message
+   between you, an odometer), UNREAD (messages waiting) */
+const dialMode = () => (["date", "enigma", "key", "count", "unread"].includes(S.dial) ? S.dial : "date");
+const dateMode = () => dialMode() === "date";
+const digitMode = () => dialMode() === "count" || dialMode() === "unread";
 const DFMT = { us: "mdy", eu: "dmy", intl: "ymd" };
 const field = (i) => (DFMT[S.dfmt] || "mdy")[i];
 const SIZE = { m: 12, d: 31, y: 100 };
-const N = (i) => (dateMode() ? SIZE[field(i)] : 26);
-const ring = (r, i) => dateMode() ? String(field(i) === "y" ? r : r + 1).padStart(2, "0") : S.ring === "AZ" ? AZ[r] : String(r + 1).padStart(2, "0");
+const N = (i) => (dateMode() ? SIZE[field(i)] : digitMode() ? 10 : 26);
+const ring = (r, i) => dateMode() ? String(field(i) === "y" ? r : r + 1).padStart(2, "0") : digitMode() ? String(r) : S.ring === "AZ" ? AZ[r] : String(r + 1).padStart(2, "0");
+const msgCount = () => { const n = S.msgs.length; if ((S.tally || 0) < n) S.tally = n; return S.tally; };
+const unreadCount = () => S.msgs.filter((m) => m.dir === "in" && !m.seen).length;
+const digits = (n) => { n = Math.min(999, n); return [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10]; };
+function homeRot() {
+  const m = dialMode();
+  if (m === "date") return dateRot();
+  if (m === "key") return (S.keyRot || [20, 11, 19]).slice();
+  if (m === "count") return digits(msgCount());
+  if (m === "unread") return digits(unreadCount());
+  return [...daySetting()].map((c) => AZ.indexOf(c));
+}
 function dateRot(d) { d = d || new Date(); const v = { m: d.getMonth(), d: d.getDate() - 1, y: d.getFullYear() % 100 }; return [0, 1, 2].map((i) => v[field(i)]); }
 const fmtDate = (k, d) => { d = d || new Date(); const v = { m: d.getMonth() + 1, d: d.getDate(), y: d.getFullYear() % 100 }; return [...DFMT[k]].map((f) => String(v[f]).padStart(2, "0")).join("-"); };
 /* roll each drum home the short way round */
 function homeRotors(ms) {
-  const want = dateMode() ? dateRot() : [...daySetting()].map((c) => AZ.indexOf(c));
+  const want = homeRot();
   want.forEach((w, i) => {
     if (rot[i] === w) return;
     const n = N(i); let d = (w - rot[i] + n) % n; const dir = d > n / 2 ? -1 : 1;
@@ -450,7 +470,7 @@ function wheel(i, dy) {
   const w = wheelEls[i]; if (!w) return; const y = (-rot[i] * 6 + dy / 3.3).toFixed(1);
   w.style.backgroundPosition = `0 0,0 0,0 ${y}px`; w.style.webkitMaskPosition = w.style.maskPosition = `0 0,0 ${y}px`;
 }
-function showRotors(s) { rot = dateMode() ? dateRot() : [...s].map((c) => AZ.indexOf(c)); rotorEls.forEach((e, i) => drawRotor(i)); }
+function showRotors() { rot = homeRot(); rotorEls.forEach((e, i) => drawRotor(i)); }
 /* the drum has already moved on a letter: draw it there, then glide it from where it was */
 function rollTo(i, dir, ms, from) {
   drawRotor(i); const reel = rotorEls[i].firstChild;
@@ -466,7 +486,7 @@ rotorEls.forEach((drum, i) => {
   const e = drum.parentElement;
   let y0 = null, moved = 0, lastTick = 0;
   const tick = () => { const n = performance.now(); if (n - lastTick > 35) { lastTick = n; snd(); } };
-  const turn = (dir, from) => { rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, 90, from); tick(); };
+  const turn = (dir, from) => { rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, 90, from); tick(); if (dialMode() === "key") { S.keyRot = rot.slice(); save(); renderSeg(); } };
   e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); y0 = ev.clientY; moved = 0; e.setPointerCapture(ev.pointerId); });
   e.addEventListener("pointermove", (ev) => {
     if (y0 == null) return;
@@ -494,7 +514,7 @@ function stepRotors(dir, ms) {
   const turn = (i) => { rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, ms); stepN[i] += dir; return ((stepN[i] % 4) + 4) % 4 === 0; };
   if (turn(2) && turn(1)) turn(0);
 }
-showRotors(daySetting());
+showRotors();
 /* back to the date after a pause with nothing moving them, and over midnight */
 let rotIdle = 0;
 function rotorsRest(ms) { clearTimeout(rotIdle); rotIdle = setTimeout(() => { if (!decoding && !(view === "new" && document.activeElement === txt)) homeRotors(); }, ms == null ? 1500 : ms); }
@@ -565,7 +585,7 @@ const when = (t) => { const d = new Date(t); return d.toLocaleDateString("en-US"
 let archView = false;   /* 1.33: showing the ARCHIVE instead of the messages */
 function renderList() {
   const L = $("#list"), list = S.msgs.filter((m) => !!m.arch === archView);
-  $("#archBtn").classList.toggle("on", archView);
+  $("#archBtn").classList.toggle("on", archView); if (digitMode()) rotorsRest(300);
   $("#archBtn").dataset.tip = archView ? "BACK TO MESSAGES (V)" : "ARCHIVE (V)";
   const head = archView ? `<div class="archHead">ARCHIVE · SWIPE RIGHT TO BRING ONE BACK</div>` : "";
   if (!list.length) { L.innerHTML = head + `<div class="empty">${archView ? "NOTHING ARCHIVED<br>SWIPE A MESSAGE RIGHT TO KEEP IT HERE" : S.msgs.length ? "NO MESSAGES<br>THE REST ARE IN THE ARCHIVE" : "NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE"}</div>`; return; }
@@ -652,7 +672,7 @@ function binSound() {
 function take(code, dir) {
   if (!code) return false;
   let m = S.msgs.find((x) => x.c === code);
-  if (!m) { m = { c: code, dir: dir || "in", at: Date.now(), seen: false }; S.msgs.push(m); save(); }
+  if (!m) { msgCount(); m = { c: code, dir: dir || "in", at: Date.now(), seen: false }; S.msgs.push(m); S.tally++; save(); }
   renderList(); openMsg(code); return true;
 }
 window.ULTRA_take = (s) => { const c = codeIn(s); if (!c) { toast("NO ULTRA MESSAGE IN THAT"); return false; } return take(c); };
@@ -687,6 +707,7 @@ async function decrypt() {
   try { msg = await unseal(openCode, word); }
   catch (e) {
     decoding = false; $("#decBtn").classList.remove("busy");
+    if (needsDials(openCode) && S.word && !askOn) { $("#m-note").textContent = "LOCKED WITH THE DIALS TOO — SET THEM TO THE AGREED KEY (SETTINGS › ROTORS › KEY), THEN DECRYPT"; $("#m-note").classList.add("bad"); return; }
     $("#m-note").textContent = S.word && !askOn ? "THE SECRET WORD DOESN'T FIT THIS ONE" : "THAT'S NOT THE SECRET WORD";
     $("#m-note").classList.add("bad"); $("#ask").classList.add("on"); $("#askWord").value = ""; $("#askWord").focus();
     return;
@@ -801,8 +822,8 @@ async function send() {
   if (!S.word) { openDrawer(true); $("#sWord").focus(); $("#n-note").textContent = "SET THE SECRET WORD FIRST"; return; }
   sending = true;
   try {
-    const code = await seal({ t, f: S.name || "", d: Date.now() }, S.word);
-    S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true, to: S.to || "" }); save(); renderList();
+    const code = await seal({ t, f: S.name || "", d: Date.now() }, S.word, S.dial === "key" ? keySet() : null);
+    msgCount(); S.msgs.push({ c: code, dir: "out", at: Date.now(), seen: true, to: S.to || "" }); S.tally++; save(); renderList();
     const text = linkText(code);
     bell();
     /* 1.21: one tap — into the ULTRA MAILBOX; the other ULTRA picks it up by itself */
@@ -999,9 +1020,10 @@ function renderSeg() {
   $("#sDsnd").innerHTML = [["both", "TYPEWRITER + MORSE"], ["morse", "MORSE ONLY"]].map(([k, n]) => `<button class="${(S.dsnd === "morse" ? "morse" : "both") === k ? "on" : ""}" data-dsnd="${k}">${n}</button>`).join("");
   $("#sDbell").innerHTML = `<button class="${S.dbell !== false ? "on" : ""}" data-db="1">BELL AT THE END</button><button class="${S.dbell === false ? "on" : ""}" data-db="0">NO BELL</button>`;
   $("#sMsound").innerHTML = MSOUNDS.map(([k, n, y]) => `<button class="${S.msound === k ? "on" : ""}" data-msd="${k}">${y} · ${n}</button>`).join("");
-  $("#sDial").innerHTML = [["date", "TODAY'S DATE"], ["enigma", "ENIGMA"]].map(([k, n]) => `<button class="${(dateMode() ? "date" : "enigma") === k ? "on" : ""}" data-dial="${k}">${n}</button>`).join("");
+  $("#sDial").innerHTML = [["date", "TODAY'S DATE"], ["enigma", "ENIGMA"], ["key", "KEY · " + (S.keyRot || [20, 11, 19]).map((x) => (S.ring === "AZ" ? AZ[x] : String(x + 1).padStart(2, "0"))).join(S.ring === "AZ" ? "" : "-")], ["count", "COUNT"], ["unread", "UNREAD"]].map(([k, n]) => `<button class="${dialMode() === k ? "on" : ""}" data-dial="${k}">${n}</button>`).join("");
+  $("#sDialSay").textContent = { date: "THE DIALS SHOW TODAY.", enigma: "THE DAY'S ROTOR SETTING, LETTERS OR NUMBERS.", key: "THE DIAL SETTING LOCKS WHAT YOU SEND, ALONG WITH THE SECRET WORD: TURN THE DIALS TO THE SETTING YOU BOTH AGREED. THE OTHER SIDE NEEDS THE SAME SETTING TO READ IT.", count: "EVERY MESSAGE BETWEEN YOU, COUNTED UP LIKE AN ODOMETER.", unread: "HOW MANY MESSAGES ARE WAITING TO BE READ." }[dialMode()];
   $("#sDfmt").innerHTML = [["us", "US"], ["eu", "EURO"], ["intl", "INTL"]].map(([k, n]) => `<button class="${(DFMT[S.dfmt] ? S.dfmt : "us") === k ? "on" : ""}" data-dfmt="${k}">${fmtDate(k)} · ${n}</button>`).join("");
-  $("#sDfmt").style.display = dateMode() ? "" : "none"; $("#sRing").style.display = dateMode() ? "none" : "";
+  $("#sDfmt").style.display = dateMode() ? "" : "none"; $("#sRing").style.display = dialMode() === "enigma" || dialMode() === "key" ? "" : "none";
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
 }
@@ -1014,8 +1036,8 @@ $("#sDec").onclick = (e) => { const b = e.target.closest("[data-dec]"); if (!b) 
 $("#sDsnd").onclick = (e) => { const b = e.target.closest("[data-dsnd]"); if (!b) return; S.dsnd = b.dataset.dsnd; save(); renderSeg(); };
 $("#sDbell").onclick = (e) => { const b = e.target.closest("[data-db]"); if (!b) return; S.dbell = b.dataset.db === "1"; save(); renderSeg(); if (S.dbell) bell(); };
 $("#sMsound").onclick = (e) => { const b = e.target.closest("[data-msd]"); if (!b) return; S.msound = b.dataset.msd; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
-$("#sDial").onclick = (e) => { const b = e.target.closest("[data-dial]"); if (!b) return; S.dial = b.dataset.dial; save(); renderSeg(); showRotors(daySetting()); };
-$("#sDfmt").onclick = (e) => { const b = e.target.closest("[data-dfmt]"); if (!b) return; S.dfmt = b.dataset.dfmt; save(); renderSeg(); showRotors(daySetting()); };
+$("#sDial").onclick = (e) => { const b = e.target.closest("[data-dial]"); if (!b) return; S.dial = b.dataset.dial; save(); renderSeg(); showRotors(); };
+$("#sDfmt").onclick = (e) => { const b = e.target.closest("[data-dfmt]"); if (!b) return; S.dfmt = b.dataset.dfmt; save(); renderSeg(); showRotors(); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
 const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
@@ -1063,7 +1085,7 @@ const KEYMAP = [
   { id: "send", g: "WRITING", fixed: true, keys: ["⌘↩"], d: "SEND" },
   { id: "rotF", g: "ROTORS", keys: ["]"], d: "TURN THE RIGHT ROTOR ON", w: "ROTOR ▲", act: () => { stepRotors(1); snd(); } },
   { id: "rotB", g: "ROTORS", keys: ["["], d: "TURN IT BACK", w: "ROTOR ▼", act: () => { stepRotors(-1); snd(); } },
-  { id: "day", g: "ROTORS", keys: ["d"], d: "BACK TO TODAY", w: "TODAY", act: () => { homeRotors(); snd(); } },
+  { id: "day", g: "ROTORS", keys: ["d"], d: "DIALS BACK HOME", w: "HOME", act: () => { homeRotors(); snd(); } },
   { id: "sound", g: "SOUND", keys: ["s"], d: "SOUND ON / OFF", w: "SOUND", act: () => { S.sound = !S.sound; save(); renderSeg(); hushKlik(); toast(S.sound ? "SOUND ON" : "SOUND OFF"); snd(); } },
   { id: "tw", g: "SOUND", keys: ["t"], d: "NEXT TYPEWRITER", w: "TYPEWR.", act: nextPack },
   { id: "set", g: "ULTRA", keys: [","], d: "SETTINGS", w: "SETTINGS", act: () => openDrawer() },
