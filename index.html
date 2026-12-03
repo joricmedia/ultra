@@ -87,13 +87,13 @@ main{flex:1;min-height:0;position:relative}
 .list .item .tape{font-size:14px;max-height:5.2em;overflow:hidden}
 .list .item.new .meta{color:var(--amber)}
 /* 1.14: the trash always shows (it was hover-only, so on the phone it was invisible) */
-.list .item .x{position:absolute;right:-8px;top:-14px;width:40px;height:40px;opacity:.45;color:var(--ink)}
-.list .item .x svg{width:19px;height:19px}
-.list .item:hover .x{opacity:1}
-@media (hover:none){
-  .list .item .x,.list .item:hover .x{opacity:1;width:52px;height:52px;right:-10px;top:-18px}
-  .list .item .x svg{width:26px;height:26px}
-}
+.list .item{display:flex;align-items:center;gap:10px}
+.list .item .msg{flex:1;min-width:0}
+/* 1.22: the trash sits beside its message in its own space, never over the letters, and is a proper size (Nick) */
+.list .item .x{flex:none;width:48px;height:48px;opacity:.55;color:var(--ink);background:var(--panel);border-radius:var(--btnR,0)}
+.list .item .x svg{width:26px;height:26px}
+.list .item .x:hover{opacity:1;background:#2c2c2c}
+@media (hover:none){.list .item .x{opacity:1;width:52px;height:52px}}
 /* swipe a message left to delete it, as in the other phone apps; red shows behind it as it goes */
 .list .item.swiping{transition:none}
 .list .item.gone{transition:transform .22s ease-in,opacity .22s ease-in;transform:translateX(-110%)!important;opacity:0}
@@ -302,7 +302,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.21";
+const VERSION = "1.22";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -491,7 +491,7 @@ function renderList() {
   const L = $("#list");
   if (!S.msgs.length) { L.innerHTML = `<div class="empty">NO MESSAGES YET<br>TAP THE PEN TO WRITE ONE</div>`; return; }
   L.innerHTML = S.msgs.slice().sort((a, b) => b.at - a.at).map((m) =>
-    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT" + (m.to ? " TO " + esc(m.to.toUpperCase()) : "")} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div>
+    `<div class="item ${m.dir}${m.dir === "in" && !m.seen ? " new" : ""}" data-code="${m.c}"><div class="msg"><div class="meta">${m.dir === "in" ? (m.seen ? "RECEIVED" : "NEW · RECEIVED") : "SENT" + (m.to ? " TO " + esc(m.to.toUpperCase()) : "")} · ${when(m.at)}</div><div class="tape">${groups(m.c, 160)}</div></div>
      <button class="ib x" data-del="${m.c}" data-tip="DELETE"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join("");
 }
 /* 1.14: swipe left (touch) to delete — past a third of the way it goes, otherwise it springs back */
