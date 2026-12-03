@@ -117,7 +117,16 @@ const BP_CREDITS = [
     (BP_CREDITS.length ? `<div class="hCred"><b>PICTURES</b>${BP_CREDITS.map(([c, src]) => `<div>${esc(c)} — ${esc(src)}</div>`).join("")}</div>` : "");
   /* each heading settles letter by letter the first time it comes into view (silent, a gentle scramble, no flashing) */
   const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  /* 1.45: headings take turns — one that comes into view while another is still coming in waits (scrambled) for it to finish,
+     so no heading's Morse is cut short (Nick: some "fire just three or two … beeps, like they've run out of steam") */
+  let busyUntil = 0;
   function settle(el) {
+    const per0 = 80, now0 = performance.now(), wait = Math.max(0, busyUntil - now0);
+    busyUntil = now0 + wait + el.dataset.h.length * per0 + 250;
+    if (wait > 0) { setTimeout(() => settleNow(el), wait); return; }
+    settleNow(el);
+  }
+  function settleNow(el) {
     const t = el.dataset.h, n = t.length, per = 80, t0 = performance.now();   /* 1.42: 80 ms a letter so each Morse beep is heard */ let last = -1, rolled = [];
     /* 1.42: the heading comes in over the wireless — one Morse beep for each letter as it lands (Nick), in the MORSE sound chosen
        in SETTINGS; silent when SOUND or MORSE is off, and only while the page is on screen */
@@ -130,5 +139,5 @@ const BP_CREDITS = [
     })(t0);
   }
   const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); settle(e.target); } }), { threshold: 0.6 }) : null;
-  window.BP_reset = () => box.querySelectorAll(".hHead").forEach((h) => { if (io) { h.textContent = [...h.dataset.h].map((c) => (c === " " ? c : AZ[Math.floor(Math.random() * 26)])).join(""); io.observe(h); } });
+  window.BP_reset = () => { busyUntil = 0; box.querySelectorAll(".hHead").forEach((h) => { if (io) { h.textContent = [...h.dataset.h].map((c) => (c === " " ? c : AZ[Math.floor(Math.random() * 26)])).join(""); io.observe(h); } }); };
 })();

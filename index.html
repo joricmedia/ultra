@@ -378,7 +378,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="morse-sound.js"></script>
 <script src="bletchley.js"></script>
 <script>
-const VERSION = "1.44";
+const VERSION = "1.45";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -1137,7 +1137,7 @@ function histPapers() {
 histPapers();
 /* 1.43: sound only starts from a tap, never from scrolling — so the book's tap (and any tap on the page) wakes the Morse
    engine; before, the history headings' Morse stayed silent (Nick: "I don't hear it") */
-const wakeMorse = () => { try { if (typeof SND !== "undefined") { SND.now(); morseSet(); } } catch (e) {} };
+const wakeMorse = () => { try { if (typeof SND !== "undefined") SND.now(); } catch (e) {} };   /* 1.45: only wakes — morseSet() stopped beeps mid-heading on every scroll touch */
 document.getElementById("histBody").addEventListener("pointerdown", wakeMorse);
 function openHist() { wakeMorse(); show("hist"); $("#histBody").scrollTop = 0; if (window.BP_reset) BP_reset(); }
 $("#histBtn").onclick = openHist; $("#histBack").onclick = () => show("list");
