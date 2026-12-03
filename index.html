@@ -285,6 +285,11 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="seg" id="sPack"></div>
   </div>
   <div class="set">
+    <span class="lab">MORSE ON SEND</span>
+    <div class="row"><div class="seg" id="sMorse"></div><div class="seg" id="sPitch"></div></div>
+    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT, A PAUSE BETWEEN WORDS.</div>
+  </div>
+  <div class="set">
     <span class="lab">PAPER</span>
     <div class="papers" id="sPaper"></div>
   </div>
@@ -310,7 +315,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 
 <script src="klik.js"></script>
 <script>
-const VERSION = "1.24";
+const VERSION = "1.25";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -501,7 +506,7 @@ hushKlik();
 /* 1.1: every button gives a typewriter key press as it goes down (the sound choices in SETTINGS give their own) */
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest && e.target.closest("button, .item");
-  if (!b || b.closest("#sPack, #sSound")) return;
+  if (!b || b.closest("#sPack, #sSound, #sMorse, #sPitch")) return;
   snd(b.id === "sendBtn" || b.id === "decBtn" ? "space" : undefined);
 }, true);
 
@@ -709,7 +714,7 @@ async function send() {
     const text = linkText(code);
     bell();
     /* 1.21: one tap — into the ULTRA MAILBOX; the other ULTRA picks it up by itself */
-    { show("list"); toast("SENDING …");
+    { show("list"); toast("SENDING …"); morseOut(t);
       const r = await postMail(code);
       if (r.ok) { const m = S.msgs.find((x) => x.c === code); if (m) m.mailed = true; save(); toast("SENT"); return; }
       toast(r.error + " · SEND IT ANOTHER WAY"); shareOut(text); return; }
@@ -728,6 +733,44 @@ async function send() {
   } finally { sending = false; }
 }
 $("#sendBtn").onclick = send;
+/* ---------- 1.25: MORSE ON SEND — one soft telegraph beep per letter, a pause between words (Nick: not every letter
+   in full Morse, "or it won't stop beeping"). A clean sine with gentle edges; long messages speed up to fit ~7 s. ---------- */
+const PITCH = { low: 560, mid: 700, high: 860 };
+function morseInto(ctx, text, at) {
+  const chars = [...String(text)]; let beeps = 0, gaps = 0, prevGap = true;
+  for (const c of chars) { if (/\s/.test(c)) { if (!prevGap) gaps++; prevGap = true; } else if (/[\p{L}\p{N}]/u.test(c)) { beeps++; prevGap = false; } }
+  let on = 0.06, off = 0.055, word = 0.23;
+  const total = beeps * (on + off) + gaps * word, k = total > 7 ? 7 / total : 1;
+  on = Math.max(0.028, on * k); off = Math.max(0.025, off * k); word *= k;
+  const f = PITCH[S.pitch] || PITCH.mid, vol = S.vol * 0.32; let t = at; prevGap = true;
+  for (const c of chars) {
+    if (/\s/.test(c)) { if (!prevGap) t += word; prevGap = true; continue; }
+    if (!/[\p{L}\p{N}]/u.test(c)) continue;
+    if (t - at > 7) break;   /* a long letter stops beeping at about 7 s */
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol, t + on - 0.008); g.gain.linearRampToValueAtTime(0, t + on);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + on + 0.01);
+    t += on + off; prevGap = false;
+  }
+  return t - at;
+}
+let morseCtx = null;
+async function morseOut(text) {
+  if (!S.morse || !S.sound || S.vol <= 0 || muted) return;
+  if (NB && window.OfflineAudioContext) {   /* phone: the whole signal rendered, then played on the awake speaker stream */
+    const probe = new OfflineAudioContext(1, 48000, 48000), len = morseInto(probe, text, 0) + 0.1;
+    const oc = new OfflineAudioContext(1, Math.ceil(len * 48000), 48000); morseInto(oc, text, 0.02);
+    const d = (await oc.startRendering()).getChannelData(0), pcm = new Int16Array(d.length);
+    for (let i = 0; i < d.length; i++) pcm[i] = Math.max(-1, Math.min(1, d[i])) * 32767;
+    const u = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    NB.setSound("morse", btoa(bin)); NB.playSound("morse"); return;
+  }
+  morseCtx = morseCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (morseCtx.state === "suspended") await morseCtx.resume().catch(() => {});
+  morseInto(morseCtx, text, morseCtx.currentTime + 0.03);
+}
+if (S.morse === undefined) { S.morse = true; S.pitch = "mid"; }
+
 /* ---------- 1.21: the ULTRA MAILBOX — ULTRA to ULTRA, no other app (Nick: "the whole point is to not have to use other apps")
    SEND leaves the sealed message in a mailbox online (joric-ultra.netlify.app); every ULTRA with the same SECRET WORD picks
    it up by itself. The mailbox's name is worked out from the word (PBKDF2, a different salt from the lock), so only the
@@ -835,11 +878,15 @@ $("#sName").value = S.name;
 $("#sName").addEventListener("input", () => { S.name = $("#sName").value.toUpperCase().trim(); save(); });
 function renderSeg() {
   $("#sPack").innerHTML = PACKS.map(([id, n]) => `<button class="${S.pack === id ? "on" : ""}" data-p="${id}">${n}</button>`).join("");
+  $("#sMorse").innerHTML = `<button class="${S.morse ? "on" : ""}" data-m="1">ON</button><button class="${S.morse ? "" : "on"}" data-m="0">OFF</button>`;
+  $("#sPitch").innerHTML = ["low", "mid", "high"].map((k) => `<button class="${(S.pitch || "mid") === k ? "on" : ""}" data-pi="${k}">${k.toUpperCase()}</button>`).join("");
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
 }
 $("#sPack").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; S.pack = b.dataset.p; save(); renderSeg(); KLIK.load(S.pack).then(() => snd()); syncNative(); };
 $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; S.sound = b.dataset.s === "1"; save(); renderSeg(); snd(); hushKlik(); };
+$("#sMorse").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; S.morse = b.dataset.m === "1"; save(); renderSeg(); if (S.morse) morseOut("ULTRA"); };
+$("#sPitch").onclick = (e) => { const b = e.target.closest("[data-pi]"); if (!b) return; S.pitch = b.dataset.pi; save(); renderSeg(); morseOut("ULTRA"); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
 const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
