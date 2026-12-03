@@ -316,6 +316,8 @@ button.kc{font:inherit;cursor:pointer;padding:0}
   </div>
   <div class="set">
     <span class="lab">ROTORS</span>
+    <div class="seg" id="sDial"></div>
+    <div class="seg" id="sDfmt"></div>
     <div class="seg" id="sRing"></div>
   </div>
   <div class="set">
@@ -333,7 +335,7 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 <script src="klik.js"></script>
 <script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.31";
+const VERSION = "1.32";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -418,9 +420,28 @@ let rot = [0, 0, 0];
 let ROW = 26;   /* one letter's height on the drum: 26 on the Mac, 22 on the phone (1.11) */
 const setRow = () => (ROW = innerWidth <= 460 ? 22 : 26); setRow(); addEventListener("resize", setRow);
 /* 1.11: the rings read 01–26 like the Army and Air Force Enigma (Nick's photo), or A–Z like the Navy's — SETTINGS › ROTORS */
-const ring = (r) => (S.ring === "AZ" ? AZ[r] : String(r + 1).padStart(2, "0"));
+/* 1.32: DIALS › TODAY'S DATE (standard, Nick's idea) — the drums read today: month 01–12, day 01–31, year 00–99, in
+   US 12-02-26, EURO 02-12-26 or INTL 26-12-02 order. They still step as you type and decrypt (the right drum carries the
+   next one on as it wraps round, like a calendar) and roll home to the date afterwards. ENIGMA = the 1.11 rings. */
+const dateMode = () => S.dial !== "enigma";
+const DFMT = { us: "mdy", eu: "dmy", intl: "ymd" };
+const field = (i) => (DFMT[S.dfmt] || "mdy")[i];
+const SIZE = { m: 12, d: 31, y: 100 };
+const N = (i) => (dateMode() ? SIZE[field(i)] : 26);
+const ring = (r, i) => dateMode() ? String(field(i) === "y" ? r : r + 1).padStart(2, "0") : S.ring === "AZ" ? AZ[r] : String(r + 1).padStart(2, "0");
+function dateRot(d) { d = d || new Date(); const v = { m: d.getMonth(), d: d.getDate() - 1, y: d.getFullYear() % 100 }; return [0, 1, 2].map((i) => v[field(i)]); }
+const fmtDate = (k, d) => { d = d || new Date(); const v = { m: d.getMonth() + 1, d: d.getDate(), y: d.getFullYear() % 100 }; return [...DFMT[k]].map((f) => String(v[f]).padStart(2, "0")).join("-"); };
+/* roll each drum home the short way round */
+function homeRotors(ms) {
+  const want = dateMode() ? dateRot() : [...daySetting()].map((c) => AZ.indexOf(c));
+  want.forEach((w, i) => {
+    if (rot[i] === w) return;
+    const n = N(i); let d = (w - rot[i] + n) % n; const dir = d > n / 2 ? -1 : 1;
+    rot[i] = w; rollTo(i, dir, ms == null ? 260 : ms);
+  });
+}
 function drawRotor(i, off) {
-  const r = rot[i]; rotorEls[i].innerHTML = `<i><b>${ring((r + 25) % 26)}</b><b>${ring(r)}</b><b>${ring((r + 1) % 26)}</b></i>`;
+  const r = rot[i], n = N(i); rotorEls[i].innerHTML = `<i><b>${ring((r + n - 1) % n, i)}</b><b>${ring(r, i)}</b><b>${ring((r + 1) % n, i)}</b></i>`;
   if (off) rotorEls[i].firstChild.style.transform = `translateY(${off}px)`;
   wheel(i, 0);
 }
@@ -429,7 +450,7 @@ function wheel(i, dy) {
   const w = wheelEls[i]; if (!w) return; const y = (-rot[i] * 6 + dy / 3.3).toFixed(1);
   w.style.backgroundPosition = `0 0,0 0,0 ${y}px`; w.style.webkitMaskPosition = w.style.maskPosition = `0 0,0 ${y}px`;
 }
-function showRotors(s) { rot = [...s].map((c) => AZ.indexOf(c)); rotorEls.forEach((e, i) => drawRotor(i)); }
+function showRotors(s) { rot = dateMode() ? dateRot() : [...s].map((c) => AZ.indexOf(c)); rotorEls.forEach((e, i) => drawRotor(i)); }
 /* the drum has already moved on a letter: draw it there, then glide it from where it was */
 function rollTo(i, dir, ms, from) {
   drawRotor(i); const reel = rotorEls[i].firstChild;
@@ -445,7 +466,7 @@ rotorEls.forEach((drum, i) => {
   const e = drum.parentElement;
   let y0 = null, moved = 0, lastTick = 0;
   const tick = () => { const n = performance.now(); if (n - lastTick > 35) { lastTick = n; snd(); } };
-  const turn = (dir, from) => { rot[i] = (rot[i] + dir + 26) % 26; rollTo(i, dir, 90, from); tick(); };
+  const turn = (dir, from) => { rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, 90, from); tick(); };
   e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); y0 = ev.clientY; moved = 0; e.setPointerCapture(ev.pointerId); });
   e.addEventListener("pointermove", (ev) => {
     if (y0 == null) return;
@@ -468,10 +489,15 @@ rotorEls.forEach((drum, i) => {
 const NOTCH = [null, 4, 21];   /* middle carries left past E, right carries middle past V */
 function stepRotors(dir, ms) {
   ms = ms == null ? 110 : ms;
-  const turn = (i) => { const was = rot[i]; rot[i] = (rot[i] + dir + 26) % 26; rollTo(i, dir, ms); return dir > 0 ? was === NOTCH[i] : rot[i] === NOTCH[i]; };
+  const notch = (i) => (dateMode() ? N(i) - 1 : NOTCH[i]);   /* the date drums carry as they wrap round */
+  const turn = (i) => { const was = rot[i]; rot[i] = (rot[i] + dir + N(i)) % N(i); rollTo(i, dir, ms); return dir > 0 ? was === notch(i) : rot[i] === notch(i); };
   if (turn(2) && turn(1)) turn(0);
 }
 showRotors(daySetting());
+/* back to the date after a pause with nothing moving them, and over midnight */
+let rotIdle = 0;
+function rotorsRest(ms) { clearTimeout(rotIdle); rotIdle = setTimeout(() => { if (!decoding && !(view === "new" && document.activeElement === txt)) homeRotors(); }, ms == null ? 1500 : ms); }
+setInterval(() => { if (dateMode()) rotorsRest(0); }, 60000);
 
 /* ---------- sounds: KLIK's typewriters ---------- */
 /* 1.1: on the phone the page's sound engine lets the speaker sleep (tap 1 lost, tap 2 garbled), so there each
@@ -530,7 +556,7 @@ document.addEventListener("pointerdown", (e) => {
 
 /* ---------- views ---------- */
 let view = "list", openCode = null;
-function show(v) { view = v; document.querySelectorAll(".view").forEach((e) => e.classList.toggle("on", e.id === "v-" + v)); }
+function show(v) { if (v !== view) rotorsRest(); view = v; document.querySelectorAll(".view").forEach((e) => e.classList.toggle("on", e.id === "v-" + v)); }
 let toastT = 0;
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600); }
 const when = (t) => { const d = new Date(t); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase() + " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
@@ -677,7 +703,7 @@ function settle(text) {
         lastTick = upto;
       }
       if (el < end) requestAnimationFrame(frame);
-      else { tape.textContent = text; done(); }
+      else { tape.textContent = text; done(); rotorsRest(1200); }
     }
     requestAnimationFrame(frame);
   });
@@ -947,6 +973,9 @@ function renderSeg() {
   $("#sDsnd").innerHTML = [["both", "TYPEWRITER + MORSE"], ["morse", "MORSE ONLY"]].map(([k, n]) => `<button class="${(S.dsnd === "morse" ? "morse" : "both") === k ? "on" : ""}" data-dsnd="${k}">${n}</button>`).join("");
   $("#sDbell").innerHTML = `<button class="${S.dbell !== false ? "on" : ""}" data-db="1">BELL AT THE END</button><button class="${S.dbell === false ? "on" : ""}" data-db="0">NO BELL</button>`;
   $("#sMsound").innerHTML = MSOUNDS.map(([k, n, y]) => `<button class="${S.msound === k ? "on" : ""}" data-msd="${k}">${y} · ${n}</button>`).join("");
+  $("#sDial").innerHTML = [["date", "TODAY'S DATE"], ["enigma", "ENIGMA"]].map(([k, n]) => `<button class="${(dateMode() ? "date" : "enigma") === k ? "on" : ""}" data-dial="${k}">${n}</button>`).join("");
+  $("#sDfmt").innerHTML = [["us", "US"], ["eu", "EURO"], ["intl", "INTL"]].map(([k, n]) => `<button class="${(DFMT[S.dfmt] ? S.dfmt : "us") === k ? "on" : ""}" data-dfmt="${k}">${fmtDate(k)} · ${n}</button>`).join("");
+  $("#sDfmt").style.display = dateMode() ? "" : "none"; $("#sRing").style.display = dateMode() ? "none" : "";
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
 }
@@ -959,6 +988,8 @@ $("#sDec").onclick = (e) => { const b = e.target.closest("[data-dec]"); if (!b) 
 $("#sDsnd").onclick = (e) => { const b = e.target.closest("[data-dsnd]"); if (!b) return; S.dsnd = b.dataset.dsnd; save(); renderSeg(); };
 $("#sDbell").onclick = (e) => { const b = e.target.closest("[data-db]"); if (!b) return; S.dbell = b.dataset.db === "1"; save(); renderSeg(); if (S.dbell) bell(); };
 $("#sMsound").onclick = (e) => { const b = e.target.closest("[data-msd]"); if (!b) return; S.msound = b.dataset.msd; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
+$("#sDial").onclick = (e) => { const b = e.target.closest("[data-dial]"); if (!b) return; S.dial = b.dataset.dial; save(); renderSeg(); showRotors(daySetting()); };
+$("#sDfmt").onclick = (e) => { const b = e.target.closest("[data-dfmt]"); if (!b) return; S.dfmt = b.dataset.dfmt; save(); renderSeg(); showRotors(daySetting()); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
 const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
@@ -1003,7 +1034,7 @@ const KEYMAP = [
   { id: "send", g: "WRITING", fixed: true, keys: ["⌘↩"], d: "SEND" },
   { id: "rotF", g: "ROTORS", keys: ["]"], d: "TURN THE RIGHT ROTOR ON", w: "ROTOR ▲", act: () => { stepRotors(1); snd(); } },
   { id: "rotB", g: "ROTORS", keys: ["["], d: "TURN IT BACK", w: "ROTOR ▼", act: () => { stepRotors(-1); snd(); } },
-  { id: "day", g: "ROTORS", keys: ["d"], d: "THE DAY'S SETTING", w: "DAY", act: () => { showRotors(daySetting()); snd(); } },
+  { id: "day", g: "ROTORS", keys: ["d"], d: "BACK TO TODAY", w: "TODAY", act: () => { homeRotors(); snd(); } },
   { id: "sound", g: "SOUND", keys: ["s"], d: "SOUND ON / OFF", w: "SOUND", act: () => { S.sound = !S.sound; save(); renderSeg(); hushKlik(); toast(S.sound ? "SOUND ON" : "SOUND OFF"); snd(); } },
   { id: "tw", g: "SOUND", keys: ["t"], d: "NEXT TYPEWRITER", w: "TYPEWR.", act: nextPack },
   { id: "set", g: "ULTRA", keys: [","], d: "SETTINGS", w: "SETTINGS", act: () => openDrawer() },
