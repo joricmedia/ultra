@@ -285,10 +285,11 @@ button.kc{font:inherit;cursor:pointer;padding:0}
     <div class="seg" id="sPack"></div>
   </div>
   <div class="set">
-    <span class="lab">MORSE ON SEND</span>
+    <span class="lab">MORSE</span>
     <div class="row"><div class="seg" id="sMorse"></div><div class="seg" id="sPitch"></div></div>
     <div class="row"><div class="seg" id="sMstyle"></div></div>
-    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT, A PAUSE BETWEEN WORDS. DOT-DASH: VOWELS LONG, CONSONANTS SHORT.</div>
+    <div class="seg" id="sMsound"></div>
+    <div class="small">ONE BEEP FOR EACH LETTER AS IT GOES OUT ON SEND, AND AS EACH LETTER SETTLES ON DECRYPT. DOT-DASH: VOWELS LONG, CONSONANTS SHORT. SOUNDS OF THE PERIOD, 1905–1943.</div>
   </div>
   <div class="set">
     <span class="lab">PAPER</span>
@@ -315,8 +316,9 @@ button.kc{font:inherit;cursor:pointer;padding:0}
 </aside>
 
 <script src="klik.js"></script>
+<script src="morse-sound.js"></script>
 <script>
-const VERSION = "1.26";
+const VERSION = "1.27";
 const SITE = "https://joricmedia.github.io/ultra/";
 const NATIVE = window.Android ? "android" : (window.webkit && webkit.messageHandlers && webkit.messageHandlers.ultra) ? "mac" : "web";
 const KEYSW = location.hash === "#keys";   /* 1.20: this page is the Mac's KEYS window */
@@ -507,7 +509,7 @@ hushKlik();
 /* 1.1: every button gives a typewriter key press as it goes down (the sound choices in SETTINGS give their own) */
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest && e.target.closest("button, .item");
-  if (!b || b.closest("#sPack, #sSound, #sMorse, #sPitch, #sMstyle")) return;
+  if (!b || b.closest("#sPack, #sSound, #sMorse, #sPitch, #sMstyle, #sMsound")) return;
   snd(b.id === "sendBtn" || b.id === "decBtn" ? "space" : undefined);
 }, true);
 
@@ -629,6 +631,7 @@ async function decrypt() {
 function settle(text) {
   return new Promise((done) => {
     const tape = $("#m-tape"), n = text.length, per = Math.min(28, 1900 / Math.max(1, n)), t0 = performance.now(), end = 350 + n * per;
+    morseIn(text, 350, per);
     const fixed = (c) => c === " " || c === "\n";
     let lastTick = -1, spun = 0;
     function frame(t) {
@@ -758,23 +761,41 @@ function morseInto(ctx, text, at) {
   }
   return t - at;
 }
-let morseCtx = null;
-async function morseOut(text) {
-  if (!S.morse || !S.sound || S.vol <= 0 || muted) return;
-  if (NB && window.OfflineAudioContext) {   /* phone: the whole signal rendered, then played on the awake speaker stream */
-    const probe = new OfflineAudioContext(1, 48000, 48000), len = morseInto(probe, text, 0) + 0.1;
-    const oc = new OfflineAudioContext(1, Math.ceil(len * 48000), 48000); morseInto(oc, text, 0.02);
-    const d = (await oc.startRendering()).getChannelData(0), pcm = new Int16Array(d.length);
-    for (let i = 0; i < d.length; i++) pcm[i] = Math.max(-1, Math.min(1, d[i])) * 32767;
-    const u = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-    NB.setSound("morse", btoa(bin)); NB.playSound("morse"); return;
-  }
-  morseCtx = morseCtx || new (window.AudioContext || window.webkitAudioContext)();
-  if (morseCtx.state === "suspended") await morseCtx.resume().catch(() => {});
-  morseInto(morseCtx, text, morseCtx.currentTime + 0.03);
+/* 1.27: the signal goes out in a sound of the period, from the MORSE app (Nick: "authentic morse sounds of the period",
+   "not modern sounds"): 1905 to 1943 only; WARTIME SHORTWAVE, Bletchley's own war, to start */
+const MSOUNDS = [["spark", "SPARK GAP", "1905"], ["titanic", "TITANIC WIRELESS", "1912"], ["buzzer", "TRENCH BUZZER", "1917"], ["ship", "SHIP AT SEA", "1920s"], ["war", "WARTIME SHORTWAVE", "1943"]];
+const morseReady = () => S.morse && S.sound && S.vol > 0 && !muted && typeof SND !== "undefined";
+function morseSet() { SND.set(MSOUNDS.some((m) => m[0] === S.msound) ? S.msound : "war"); SND.setVolume(S.vol * 0.9); SND.setPitch(PITCH[S.pitch] || PITCH.mid); SND.stop(); }
+/* 1.27: on DECRYPT the signal comes in as fast as the letters settle — one beep as each letter clicks into place (Nick) */
+function morseIn(text, delayMs, perMs) {
+  if (!morseReady()) return;
+  try {
+    morseSet(); const t0 = SND.now() + delayMs / 1000, per = perMs / 1000, dd = S.mstyle === "dd";
+    const vowel = (c) => /[aeiouyàáâäãåæèéêëìíîïòóôöõøùúûüÿ]/i.test(c);
+    let end = t0;
+    [...text].forEach((c, i) => {
+      if (!/[\p{L}\p{N}]/u.test(c)) return;
+      const d = t0 + i * per, len = Math.max(0.012, per * (dd && vowel(c) ? 0.85 : dd ? 0.35 : 0.6));
+      SND.down(d); SND.up(d + len); end = d + len;
+    });
+    SND.wake(end);
+  } catch (e) {}
+}
+function morseOut(text) {
+  if (!morseReady()) return;
+  try {
+    morseSet();
+    /* the same timing as before (one beep a letter, dashes for vowels in DOT-DASH), its beeps played through the period set */
+    const beeps = []; const fake = { createOscillator: () => ({ type: "", frequency: {}, connect() {}, start(t) { this.t = t; }, stop(t) { beeps.push([this.t, t - 0.01]); } }),
+      createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }), destination: {} };
+    const at = SND.now() + 0.05, len = morseInto(fake, text, at);
+    beeps.forEach(([d, u]) => { SND.down(d); SND.up(u); });
+    SND.wake(at + len);
+  } catch (e) {}
 }
 if (S.morse === undefined) { S.morse = true; S.pitch = "mid"; }
-if (!S.mstyle) S.mstyle = "dd";   /* 1.26: DOT-DASH to start, for variety (Nick) */
+if (!S.mstyle) S.mstyle = "dd";
+if (!S.msound) S.msound = "war";   /* 1.26: DOT-DASH to start, for variety (Nick) */
 
 /* ---------- 1.21: the ULTRA MAILBOX — ULTRA to ULTRA, no other app (Nick: "the whole point is to not have to use other apps")
    SEND leaves the sealed message in a mailbox online (joric-ultra.netlify.app); every ULTRA with the same SECRET WORD picks
@@ -886,6 +907,7 @@ function renderSeg() {
   $("#sMorse").innerHTML = `<button class="${S.morse ? "on" : ""}" data-m="1">ON</button><button class="${S.morse ? "" : "on"}" data-m="0">OFF</button>`;
   $("#sPitch").innerHTML = ["low", "mid", "high"].map((k) => `<button class="${(S.pitch || "mid") === k ? "on" : ""}" data-pi="${k}">${k.toUpperCase()}</button>`).join("");
   $("#sMstyle").innerHTML = [["same", "SAME BEEP"], ["dd", "DOT-DASH"]].map(([k, n]) => `<button class="${(S.mstyle || "same") === k ? "on" : ""}" data-ms="${k}">${n}</button>`).join("");
+  $("#sMsound").innerHTML = MSOUNDS.map(([k, n, y]) => `<button class="${S.msound === k ? "on" : ""}" data-msd="${k}">${y} · ${n}</button>`).join("");
   $("#sRing").innerHTML = `<button class="${S.ring === "AZ" ? "" : "on"}" data-r="12">01–26 · ARMY</button><button class="${S.ring === "AZ" ? "on" : ""}" data-r="AZ">A–Z · NAVY</button>`;
   $("#sSound").innerHTML = `<button class="${S.sound ? "on" : ""}" data-s="1">ON</button><button class="${S.sound ? "" : "on"}" data-s="0">OFF</button>`;
 }
@@ -894,6 +916,7 @@ $("#sSound").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) 
 $("#sMorse").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; S.morse = b.dataset.m === "1"; save(); renderSeg(); if (S.morse) morseOut("ULTRA"); };
 $("#sPitch").onclick = (e) => { const b = e.target.closest("[data-pi]"); if (!b) return; S.pitch = b.dataset.pi; save(); renderSeg(); morseOut("ULTRA"); };
 $("#sMstyle").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; S.mstyle = b.dataset.ms; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
+$("#sMsound").onclick = (e) => { const b = e.target.closest("[data-msd]"); if (!b) return; S.msound = b.dataset.msd; save(); renderSeg(); morseOut("ULTRA MOST SECRET"); };
 $("#sRing").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; S.ring = b.dataset.r; save(); renderSeg(); rotorEls.forEach((x, i) => drawRotor(i)); };
 $("#sPaper").innerHTML = PAPERS.map(([id, n, bg, ink]) => `<button data-paper="${id}" style="background:${bg.replace(/"/g, "&quot;")};color:${ink}"><b>XKQBZ</b>${n}</button>`).join("");
 const markPaper = () => document.querySelectorAll("#sPaper button").forEach((b) => b.classList.toggle("on", b.dataset.paper === (S.paper || "white")));
